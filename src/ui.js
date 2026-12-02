@@ -28,6 +28,11 @@ export function renderRoster(roster, localId) {
   }
 }
 
+export function setObjective(text) {
+  const el = $("#objective");
+  if (el && el.textContent !== text) el.textContent = text || "";
+}
+
 export function setHud({ relics, relicTotal, collapse, remainingMs }) {
   $("#hud-relics").textContent = `Relics ${relics}/${relicTotal}`;
   $("#hud-collapse").textContent = `Collapse ${collapse}`;

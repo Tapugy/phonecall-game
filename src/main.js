@@ -2,7 +2,7 @@ import { Net } from "./net.js";
 import { Renderer } from "./render.js";
 import { Input } from "./input.js";
 import { Game } from "./game.js";
-import { show, setMsg, renderRoster, setHud, showSummary } from "./ui.js";
+import { show, setMsg, renderRoster, setHud, setObjective, showSummary } from "./ui.js";
 
 const net = new Net();
 let game = null;
@@ -101,6 +101,7 @@ function finishRun(reason, stats) {
   finished = true;
   if (raf) cancelAnimationFrame(raf);
   raf = null;
+  setObjective("");
   showSummary(stats, reason);
   show("summary");
 }
@@ -127,7 +128,18 @@ function loop() {
     collapse: game.collapse,
     remainingMs: game.remainingMs(),
   });
+  setObjective(objectiveText(game));
   raf = requestAnimationFrame(loop);
+}
+
+function objectiveText(g) {
+  if (g.relicTotal > 0 && g.collected.size >= g.relicTotal)
+    return "Exit is open! Find the green tile and step on it.";
+  if (g.collapse >= 3)
+    return "Careful — traps are piling up! Grab relics and reach the exit.";
+  if (g.collected.size === 0)
+    return "Find the relics. You can only see nearby tiles — say what you see!";
+  return `${g.collected.size}/${g.relicTotal} relics found. Where are the others?`;
 }
 
 // ---------- Input ----------
@@ -151,6 +163,7 @@ function leaveAll() {
   if (raf) cancelAnimationFrame(raf);
   raf = null;
   game = null;
+  setObjective("");
   net.leave();
   show("home");
 }
