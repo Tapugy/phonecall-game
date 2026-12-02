@@ -33,9 +33,9 @@ export function setObjective(text) {
   if (el && el.textContent !== text) el.textContent = text || "";
 }
 
-export function setHud({ relics, relicTotal, collapse, remainingMs }) {
+export function setHud({ relics, relicTotal, hp, remainingMs }) {
   $("#hud-relics").textContent = `Relics ${relics}/${relicTotal}`;
-  $("#hud-collapse").textContent = `Collapse ${collapse}`;
+  $("#hud-collapse").textContent = `Team HP ${hp}`;
   const s = Math.ceil(remainingMs / 1000);
   $("#hud-timer").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
@@ -47,7 +47,7 @@ export function showSummary(stats, reason, seed) {
   box.innerHTML = `
     <div><span>Mapped</span><b>${stats.mapped}%</b></div>
     <div><span>Relics</span><b>${stats.relics}/${stats.relicTotal}</b></div>
-    <div><span>Traps hit</span><b>${stats.collapse}</b></div>
+    <div><span>Team HP left</span><b>${stats.hp}</b></div>
     <div><span>Time</span><b>${Math.round(stats.ms / 1000)}s</b></div>`;
   const seedEl = $("#summary-seed");
   if (seedEl) seedEl.textContent = seed ? `Seed: ${seed}` : "";

@@ -32,6 +32,16 @@ The game must be self-explanatory. No one should have to read docs to start.
 | BC-11 | More trap types + counterplay descriptions | P2 | todo |
 | BC-12 | Daily seed + run summary share card | P2 | done |
 
+## Milestone E — Co-op core & feel (P0, done)
+The game needed a real reason to need each other, plus feel.
+
+| ID | Title | Priority | Status |
+|----|-------|----------|--------|
+| BC-18 | The Stalker: invisible to its victim, visible to teammates (forces comms) | P0 | done |
+| BC-19 | Sealed relics: require 2 players nearby (forces grouping) | P0 | done |
+| BC-20 | Procedural ambient music + intensity, particles, lighting, screen shake | P0 | done |
+| BC-21 | Comprehensive tutorial: move, reveal, traps, relics, sealed, Stalker, exit | P0 | done |
+
 ## Milestone D — "Grandma-proof & robust" (P1/P2)
 | ID | Title | Priority | Status |
 |----|-------|----------|--------|
