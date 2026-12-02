@@ -38,6 +38,7 @@ With `config.js` left blank, the game runs in **solo/practice mode** (one player
 - `ROADMAP.md` — milestones + `BC-<n>` tickets (start here to pick up work)
 - `docs/issues/` — ready-to-file ticket bodies for the current sprint
 - `CONTRIBUTING.md` — how to file bugs and ship changes
+- `docs/E2E-CHECKLIST.md` — multiplayer release checklist (BC-6)
 - `.github/ISSUE_TEMPLATE/` — bug report + feature/ticket forms
 - `.github/workflows/ci.yml` — regression gate (`npm run check` + `npm test`)
 - `.github/workflows/deploy.yml` — auto-deploy to GitHub Pages on `main`

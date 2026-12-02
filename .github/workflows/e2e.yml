@@ -1,0 +1,28 @@
+name: E2E (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "Base URL of a running instance"
+        required: false
+        default: "http://localhost:8123"
+
+jobs:
+  e2e:
+    if: ${{ secrets.SUPABASE_URL != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install Playwright
+        run: npm i -D playwright && npx playwright install chromium
+      - name: Serve app
+        run: npx serve . -l 8123 &
+      - name: Wait for server
+        run: npx wait-on http://localhost:8123
+      - name: Run two-client sync test
+        env:
+          BASE_URL: ${{ github.event.inputs.base_url }}
+        run: node tests/e2e-sync.mjs

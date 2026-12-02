@@ -20,7 +20,7 @@ The game must be self-explanatory. No one should have to read docs to start.
 ## Milestone B — "It actually works with real people" (P0/P1)
 | ID | Title | Priority | Status |
 |----|-------|----------|--------|
-| BC-6 | Two-client E2E sync test (Supabase) in CI/manual checklist | P0 | todo |
+| BC-6 | Two-client E2E sync test (Supabase) in CI/manual checklist | P0 | doing |
 | BC-7 | Reconnect + host-migration hardening (drop call, background app) | P1 | done |
 | BC-8 | Late-joiner flow: spawn, reveal patch, "catch up" hint | P1 | done |
 | BC-9 | Anti-desync: server-authoritative seed + state resync | P1 | done |
