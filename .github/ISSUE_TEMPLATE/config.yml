@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Roadmap
+    url: https://github.com/Tapugy/phonecall-game/blob/main/ROADMAP.md
+    about: See planned tickets and milestones before filing a new one.
+  - name: Docs
+    url: https://github.com/Tapugy/phonecall-game/tree/main/docs
+    about: PRD, GDD, and technical build plan.

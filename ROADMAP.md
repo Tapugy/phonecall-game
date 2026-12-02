@@ -1,0 +1,46 @@
+# Roadmap — Blind Cartographers
+
+Tickets are `BC-<n>`. Status: `todo` · `doing` · `done`. Priority: `P0` (now) · `P1` (next) · `P2` (later).
+Full issue bodies for the current sprint live in `docs/issues/`.
+
+## North star
+A stranger and a grandma can be playing and laughing within **30 seconds** of opening a link, with **zero explanation** — and want "one more run."
+
+## Milestone A — "Pick up and play" (P0, current sprint)
+The game must be self-explanatory. No one should have to read docs to start.
+
+| ID | Title | Priority | Status |
+|----|-------|----------|--------|
+| BC-1 | First-run interactive tutorial (coach marks over a real mini-dungeon) | P0 | todo |
+| BC-2 | Self-explanatory HUD: "what do I do now" objective banner | P0 | todo |
+| BC-3 | Instant solo "Practice" path from the home screen (no code needed) | P0 | todo |
+| BC-4 | Lobby clarity: big code, copy button, "waiting for host" states | P0 | todo |
+| BC-5 | Read-aloud + audio cues for key events (relic, trap, exit open) | P1 | todo |
+
+## Milestone B — "It actually works with real people" (P0/P1)
+| ID | Title | Priority | Status |
+|----|-------|----------|--------|
+| BC-6 | Two-client E2E sync test (Supabase) in CI/manual checklist | P0 | todo |
+| BC-7 | Reconnect + host-migration hardening (drop call, background app) | P1 | todo |
+| BC-8 | Late-joiner flow: spawn, reveal patch, "catch up" hint | P1 | todo |
+| BC-9 | Anti-desync: server-authoritative seed + state resync | P1 | todo |
+
+## Milestone C — "One more run" (P1/P2)
+| ID | Title | Priority | Status |
+|----|-------|----------|--------|
+| BC-10 | Procedural variety: dungeon themes (cave/temple/ice) | P2 | todo |
+| BC-11 | More trap types + counterplay descriptions | P2 | todo |
+| BC-12 | Daily seed + run summary share card | P2 | todo |
+
+## Milestone D — "Grandma-proof & robust" (P1/P2)
+| ID | Title | Priority | Status |
+|----|-------|----------|--------|
+| BC-13 | Accessibility pass: colorblind-safe palette, large-text mode | P1 | todo |
+| BC-14 | PWA offline polish + install prompt + update toast | P2 | todo |
+| BC-15 | Performance pass on low-end Android | P2 | todo |
+
+## Definition of done (per ticket)
+- Acceptance criteria met and checked off in the issue.
+- `npm test` green; no new console errors.
+- If it touches multiplayer: verified with two devices/browsers.
+- Docs/roadmap updated if behavior changed.

@@ -1,0 +1,27 @@
+name: Feature / Ticket
+description: Propose a new feature or pick up a roadmap ticket.
+title: "[BC-?] "
+labels: ["enhancement", "triage"]
+body:
+  - type: input
+    id: ticket
+    attributes:
+      label: Roadmap ticket ID
+      placeholder: BC-7
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / why
+      description: What is hard or missing today?
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What should happen instead?
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      placeholder: |
+        - [ ] ...
+        - [ ] ...

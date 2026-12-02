@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#0b0f1a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Blind Cartographers</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- HOME -->
+  <section id="screen-home" class="screen active">
+    <h1 class="logo">Blind Cartographers</h1>
+    <p class="tag">A co-op dungeon you can only see by talking.</p>
+    <div class="card">
+      <label>Nickname</label>
+      <input id="nickname" maxlength="14" placeholder="e.g. Nana" autocomplete="off" />
+      <div class="row">
+        <button id="btn-create" class="btn primary">Create Room</button>
+      </div>
+      <div class="divider">or join</div>
+      <label>Host code</label>
+      <input id="join-code" maxlength="8" placeholder="MAP-4F2K" autocomplete="off" autocapitalize="characters" />
+      <button id="btn-join" class="btn">Join</button>
+    </div>
+    <p id="home-msg" class="msg"></p>
+  </section>
+
+  <!-- LOBBY -->
+  <section id="screen-lobby" class="screen">
+    <h2>Room <span id="lobby-code" class="code">----</span></h2>
+    <p class="tag">Read the code aloud. Others join with it.</p>
+    <ul id="roster" class="roster"></ul>
+    <button id="btn-start" class="btn primary">Start Run</button>
+    <button id="btn-leave-lobby" class="btn ghost">Leave</button>
+  </section>
+
+  <!-- GAME -->
+  <section id="screen-game" class="screen">
+    <canvas id="board"></canvas>
+    <div class="hud">
+      <div class="hud-left">
+        <span id="hud-relics">Relics 0/0</span>
+        <span id="hud-collapse">Collapse 0</span>
+      </div>
+      <div class="hud-right">
+        <span id="hud-timer">0:00</span>
+      </div>
+    </div>
+    <div class="minimap-wrap"><canvas id="minimap"></canvas></div>
+    <div class="controls">
+      <div class="dpad">
+        <button data-dir="up" class="dbtn">▲</button>
+        <button data-dir="left" class="dbtn">◀</button>
+        <button data-dir="down" class="dbtn">▼</button>
+        <button data-dir="right" class="dbtn">▶</button>
+      </div>
+      <button id="btn-ping" class="btn ping">Ping</button>
+    </div>
+    <p id="game-msg" class="msg"></p>
+  </section>
+
+  <!-- SUMMARY -->
+  <section id="screen-summary" class="screen">
+    <h2 id="summary-title">Run Complete</h2>
+    <div class="card stats" id="summary-stats"></div>
+    <button id="btn-newdungeon" class="btn primary">New Dungeon</button>
+    <button id="btn-leave-summary" class="btn ghost">Leave</button>
+  </section>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

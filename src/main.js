@@ -1,0 +1,155 @@
+import { Net } from "./net.js";
+import { Renderer } from "./render.js";
+import { Input } from "./input.js";
+import { Game } from "./game.js";
+import { show, setMsg, renderRoster, setHud, showSummary } from "./ui.js";
+
+const net = new Net();
+let game = null;
+let renderer = null;
+let raf = null;
+let finished = false;
+
+const board = document.getElementById("board");
+const minimap = document.getElementById("minimap");
+renderer = new Renderer(board, minimap);
+renderer.resize();
+window.addEventListener("resize", () => renderer.resize());
+
+// ---------- Home ----------
+document.getElementById("btn-create").addEventListener("click", async () => {
+  const nick = document.getElementById("nickname").value.trim() || "Host";
+  setMsg("#home-msg", "");
+  const code = await net.createRoom(nick);
+  document.getElementById("lobby-code").textContent = code;
+  show("lobby");
+});
+
+document.getElementById("btn-join").addEventListener("click", async () => {
+  const nick = document.getElementById("nickname").value.trim() || "Player";
+  const code = document.getElementById("join-code").value.trim();
+  if (!code) return setMsg("#home-msg", "Enter a host code.");
+  setMsg("#home-msg", "");
+  await net.joinRoom(code, nick);
+  document.getElementById("lobby-code").textContent = net.code;
+  show("lobby");
+});
+
+document.getElementById("btn-leave-lobby").addEventListener("click", leaveAll);
+
+// ---------- Lobby ----------
+document.getElementById("btn-start").addEventListener("click", () => {
+  if (!net.isHost && net.mode === "realtime") return; // only host starts
+  const seed = net.code + ":" + Date.now();
+  net.send("start", { seed, relicCount: 4 });
+  startRun(seed, 4);
+});
+
+// ---------- Summary ----------
+document.getElementById("btn-newdungeon").addEventListener("click", () => {
+  if (!net.isHost && net.mode === "realtime") return;
+  const seed = net.code + ":" + Date.now();
+  net.send("start", { seed, relicCount: 4 });
+  startRun(seed, 4);
+});
+document.getElementById("btn-leave-summary").addEventListener("click", leaveAll);
+
+// ---------- Networking events ----------
+net.on("roster", (roster) => {
+  if (game) {
+    for (const p of roster) if (!game.players[p.id]) game.addPlayer(p);
+    for (const id of Object.keys(game.players))
+      if (!roster.find((p) => p.id === id)) game.removePlayer(id);
+  }
+  renderRoster(roster, net.id);
+});
+
+net.on("start", ({ seed, relicCount }) => startRun(seed, relicCount || 4));
+net.on("pos", ({ id, x, y }) => game && game.setRemotePos(id, x, y));
+net.on("reveal", ({ tiles }) => game && game.applyRemoteReveal(tiles));
+net.on("relic", ({ id }) => game && game.collected.add(id));
+net.on("trap", ({ tile }) => {
+  if (!game) return;
+  game.triggered.add(tile);
+  game.collapse++;
+  if (game.collapse >= 5) game.end("collapse");
+});
+net.on("ping", ({ id, x, y }) => game && game.addPing(id, x, y));
+net.on("end", ({ reason, stats }) => {
+  if (reason && stats) finishRun(reason, stats);
+});
+
+// ---------- Game lifecycle ----------
+function startRun(seed, relicCount) {
+  if (raf) cancelAnimationFrame(raf);
+  finished = false;
+  game = new Game({ seed, relicCount, localId: net.id, emit: (t, p) => net.send(t, p) });
+  for (const p of net.roster) game.addPlayer(p);
+  if (!game.players[net.id]) game.addPlayer({ id: net.id, nickname: "You", isHost: net.isHost });
+  show("game");
+  setMsg("#game-msg", "");
+  loop();
+}
+
+function finishRun(reason, stats) {
+  if (finished && !game) return;
+  finished = true;
+  if (raf) cancelAnimationFrame(raf);
+  raf = null;
+  showSummary(stats, reason);
+  show("summary");
+}
+
+function loop() {
+  if (!game) return;
+  game.tick();
+  if (game.status === "ended" && !finished) {
+    finished = true;
+    finishRun(game.endReason || "resolve", game.stats());
+    return;
+  }
+  renderer.draw({
+    dungeon: game.dungeon,
+    me: game.me(),
+    revealedLocal: game.revealedLocal,
+    revealedUnion: game.revealedUnion,
+    players: game.players,
+    pings: game.pings,
+  });
+  setHud({
+    relics: game.collected.size,
+    relicTotal: game.relicTotal,
+    collapse: game.collapse,
+    remainingMs: game.remainingMs(),
+  });
+  raf = requestAnimationFrame(loop);
+}
+
+// ---------- Input ----------
+const input = new Input(renderer, {
+  onTapTile: (x, y) => game && game.stepToward(x, y),
+  onDir: (dir) => {
+    if (!game) return;
+    const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir];
+    if (d) game.moveBy(d[0], d[1]);
+  },
+});
+document.getElementById("btn-ping").addEventListener("click", () => {
+  if (!game) return;
+  const me = game.me();
+  game.addPing(net.id, me.x, me.y);
+  net.send("ping", { id: net.id, x: me.x, y: me.y });
+});
+
+function leaveAll() {
+  if (raf) cancelAnimationFrame(raf);
+  raf = null;
+  game = null;
+  net.leave();
+  show("home");
+}
+
+// ---------- PWA ----------
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+}
