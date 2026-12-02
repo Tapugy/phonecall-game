@@ -1,6 +1,8 @@
-# Roadmap — Blind Cartographers
+# Roadmap — Fib It!
 
-Tickets are `BC-<n>`. Status: `todo` · `doing` · `done`. Priority: `P0` (now) · `P1` (next) · `P2` (later).
+> **Pivot:** the co-op "Monster Hunt" prototype (Milestones A–G) was set aside as not fun/party enough. The game is now **Fib It!**, a Fibbage-style bluffing party game for 2–8. Legacy modules remain in `src/` but are unused.
+
+Tickets are `BC-<n>`. Status: `todo` · `doing` · `done` · `cancelled`. Priority: `P0` (now) · `P1` (next) · `P2` (later).
 Full issue bodies for the current sprint live in `docs/issues/`.
 
 ## North star
@@ -34,6 +36,13 @@ Pivot from "map + avoid" to "hunt a beast together". Traps removed (unfun).
 | BC-23 | Hunter classes (Blade/Bow/Hammer) + per-hunter HP + co-op revive | P0 | done |
 | BC-24 | Flare reveal (co-op: reveal beast to team) replacing traps | P0 | done |
 | BC-25 | Pixel-art sprites for hunters, beast, and tiles | P0 | done |
+
+## Milestone H — Party pivot: Fib It! (P0, done)
+| ID | Title | Priority | Status |
+|----|-------|----------|--------|
+| BC-29 | Fibbage-style bluffing loop (write lie → vote → reveal → score) | P0 | done |
+| BC-30 | Host-authoritative rounds, timers, 3-round match, summary | P0 | done |
+| BC-31 | Practice vs bot + how-to-play + bestiary-style rules modal | P0 | done |
 
 ## Milestone G — Depth pass (P0, done)
 | ID | Title | Priority | Status |

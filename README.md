@@ -1,60 +1,49 @@
-# Blind Cartographers
+# Fib It!
 
-A cooperative video game for 2–8 people on a phone call. Each player runs the game on their own phone and sees **only the few tiles around their avatar**. The team reconstructs a procedurally generated dungeon by **talking**, collects the relics, and escapes before the dungeon collapses.
+A bluffing party game for 2–8 people on a phone call. A true fact appears with one word blanked out; everyone writes a convincing **lie**, then votes for the real answer. Score for finding the truth and for fooling your friends.
 
-The phone call is the voice channel. The game is the shared screen.
+The phone call is the voice channel. Everyone plays on their own phone.
 
 ## Play in 30 seconds
-1. Host opens the site, enters a nickname, taps **Create Room**, and reads the 4-letter code aloud (e.g. `MAP-4F2K`).
-2. Everyone else opens the site, enters the code + a nickname, taps **Join**.
-3. Host taps **Start Run**. Talk, move, find relics, reach the exit.
-4. **New Dungeon** generates a fresh seed. Rejoin any time with the same code.
+1. Host taps **Create Room** and reads the 4-letter code aloud.
+2. Everyone opens the site, enters the code + nickname, taps **Join**.
+3. Host taps **Start Game**. Write a lie, vote for the truth, repeat for 3 rounds.
+4. **Play Again** for a fresh set of prompts.
+
+Flying solo? **Practice (vs bot)** starts a one-tap round.
 
 ## Install (grandma-proof)
-Open the site on a phone → browser menu → **Add to Home Screen**. No app store, no account, no IP. Works offline after the first load.
+Open the site → browser menu → **Add to Home Screen**. No app store, no account, no IP. Works offline after first load.
 
 ## Run locally (zero build)
-Any static server works:
 ```bash
 npx serve .
 # or: python3 -m http.server
 ```
-Then open the printed URL.
 
 ## Enable multiplayer (Supabase Realtime)
-1. Create a free project at https://supabase.com.
-2. Enable **Realtime** and create a `rooms` table with Row Level Security allowing anon access (see `docs/TECH-PLAN.md`).
-3. Put the project URL and anon key in `config.js`.
-4. Deploy the folder to any static host (Netlify / Vercel / Cloudflare Pages / GitHub Pages).
+1. Create a free project at https://supabase.com and enable **Realtime**.
+2. Put the URL + anon key in `config.js`.
+3. Deploy the folder to any static host (Netlify / Vercel / Cloudflare Pages / GitHub Pages).
 
-With `config.js` left blank, the game runs in **solo/practice mode** (one player) — handy for testing generation and rendering.
+With `config.js` blank, the game runs locally (Practice vs bot, or same-code on one device).
 
-## Docs
-- `docs/PRD.md` — product requirements
-- `docs/GDD.md` — game design
-- `docs/TECH-PLAN.md` — architecture, networking, milestones
-
-## Project workflow
-- `ROADMAP.md` — milestones + `BC-<n>` tickets (start here to pick up work)
-- `docs/issues/` — ready-to-file ticket bodies for the current sprint
-- `CONTRIBUTING.md` — how to file bugs and ship changes
-- `docs/E2E-CHECKLIST.md` — multiplayer release checklist (BC-6)
-- `.github/ISSUE_TEMPLATE/` — bug report + feature/ticket forms
-- `.github/workflows/ci.yml` — regression gate (`npm run check` + `npm test`)
-- `.github/workflows/deploy.yml` — auto-deploy to GitHub Pages on `main`
+## Docs & workflow
+- `ROADMAP.md` — milestones + tickets
+- `docs/PRD.md`, `docs/GDD.md` — original co-op design (kept for history)
+- `CONTRIBUTING.md`, `.github/` — bug reports, CI, deploy
 
 ## Development
 ```bash
-npm test      # regression / smoke tests (determinism, reachability, invariants)
+npm test      # regression / smoke tests
 npm run check # syntax-check every module
 npm run serve # local static server
 ```
 
-## Project layout
+## Layout
 ```
 index.html, styles.css, manifest.webmanifest, sw.js, config.js, icon.svg, package.json
-src/  main.js  net.js  rng.js  dungeon.js  render.js  input.js  game.js  ui.js
+src/  main.js  net.js  rng.js  audio.js  ui.js  prompts.js
 tests/ smoke.mjs
-docs/  PRD.md  GDD.md  TECH-PLAN.md  issues/
-.github/  ISSUE_TEMPLATE/  workflows/
 ```
+Legacy co-op prototype modules (`dungeon.js`, `game.js`, `render.js`, `input.js`, `tutorial.js`, `sprites.js`) remain in `src/` but are unused by the party game.

@@ -1,5 +1,4 @@
-// Network-first service worker: updates load immediately, offline still works.
-const CACHE = "blind-cartographers-v5";
+const CACHE = "fib-it-v6";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -11,13 +10,8 @@ const PRECACHE = [
   "./src/ui.js",
   "./src/net.js",
   "./src/rng.js",
-  "./src/dungeon.js",
-  "./src/render.js",
-  "./src/input.js",
-  "./src/game.js",
-  "./src/tutorial.js",
   "./src/audio.js",
-  "./src/sprites.js"
+  "./src/prompts.js"
 ];
 
 self.addEventListener("install", (e) => {
@@ -37,10 +31,7 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  // Never intercept cross-origin (Supabase, etc.).
   if (url.origin !== self.location.origin) return;
-
-  // Network-first, fall back to cache (then index for navigations).
   e.respondWith(
     fetch(req)
       .then((res) => {

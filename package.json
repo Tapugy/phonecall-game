@@ -6,7 +6,7 @@
   "description": "A co-op dungeon you can only see by talking.",
   "scripts": {
     "test": "node tests/smoke.mjs",
-    "check": "node --check src/main.js && node --check src/net.js && node --check src/game.js && node --check src/dungeon.js && node --check src/render.js && node --check src/input.js && node --check src/ui.js && node --check src/rng.js",
+    "check": "node --check src/main.js && node --check src/net.js && node --check src/rng.js && node --check src/audio.js && node --check src/ui.js && node --check src/prompts.js",
     "serve": "npx serve ."
   }
 }
