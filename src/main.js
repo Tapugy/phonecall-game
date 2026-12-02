@@ -17,6 +17,11 @@ renderer.resize();
 window.addEventListener("resize", () => renderer.resize());
 
 // ---------- Home ----------
+document.getElementById("btn-practice").addEventListener("click", () => {
+  setMsg("#home-msg", "");
+  startRun("practice:" + Date.now(), 3);
+});
+
 document.getElementById("btn-create").addEventListener("click", async () => {
   const nick = document.getElementById("nickname").value.trim() || "Host";
   setMsg("#home-msg", "");
@@ -140,6 +145,7 @@ document.getElementById("btn-ping").addEventListener("click", () => {
   game.addPing(net.id, me.x, me.y);
   net.send("ping", { id: net.id, x: me.x, y: me.y });
 });
+document.getElementById("btn-exit-game").addEventListener("click", leaveAll);
 
 function leaveAll() {
   if (raf) cancelAnimationFrame(raf);

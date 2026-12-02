@@ -48,7 +48,11 @@ input:focus { border-color: var(--accent); }
 .btn.primary { background: var(--accent); color: #04121c; border-color: var(--accent); }
 .btn.ghost { background: transparent; color: var(--muted); }
 .btn.ping { background: var(--accent-2); color: #241a00; border-color: var(--accent-2); width: auto; padding: 14px 22px; }
+.btn.big { font-size: 1.25rem; padding: 18px; }
 .btn:active { transform: translateY(1px); }
+.hint { color: var(--muted); font-size: .82rem; margin: 0; text-align: center; }
+.right-controls { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+.right-controls .btn { width: auto; padding: 12px 18px; }
 
 .msg { min-height: 1.2em; color: var(--danger); font-size: .9rem; text-align: center; }
 

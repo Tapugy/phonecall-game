@@ -16,11 +16,12 @@
     <h1 class="logo">Blind Cartographers</h1>
     <p class="tag">A co-op dungeon you can only see by talking.</p>
     <div class="card">
+      <button id="btn-practice" class="btn primary big">Practice (solo)</button>
+      <p class="hint">Just want to look? Start a solo run instantly — no code needed.</p>
+      <div class="divider">or play with others</div>
       <label>Nickname</label>
       <input id="nickname" maxlength="14" placeholder="e.g. Nana" autocomplete="off" />
-      <div class="row">
-        <button id="btn-create" class="btn primary">Create Room</button>
-      </div>
+      <button id="btn-create" class="btn">Create Room</button>
       <div class="divider">or join</div>
       <label>Host code</label>
       <input id="join-code" maxlength="8" placeholder="MAP-4F2K" autocomplete="off" autocapitalize="characters" />
@@ -58,7 +59,10 @@
         <button data-dir="down" class="dbtn">▼</button>
         <button data-dir="right" class="dbtn">▶</button>
       </div>
-      <button id="btn-ping" class="btn ping">Ping</button>
+      <div class="right-controls">
+        <button id="btn-ping" class="btn ping">Ping</button>
+        <button id="btn-exit-game" class="btn ghost">Exit</button>
+      </div>
     </div>
     <p id="game-msg" class="msg"></p>
   </section>
