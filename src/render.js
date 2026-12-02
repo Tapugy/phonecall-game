@@ -13,7 +13,7 @@ export class Renderer {
     this.board = board;
     this.ctx = board.getContext("2d");
     this.mini = minimap;
-    this.mctx = minimap.getContext("2d");
+    this.mctx = minimap.getContext("2d", { willReadFrequently: true });
     this.tile = 24;
     this.camX = 0;
     this.camY = 0;

@@ -27,7 +27,7 @@ export class Tutorial {
   caption() {
     switch (this.step) {
       case 0:
-        return "This green dot is you. Tap a tile or use the arrows to move.";
+        return "This green dot is you. Move with the on-screen arrows, tap a tile, or press WASD / arrow keys.";
       case 1:
         return "You can only see a few tiles — the dark is unknown. Tell your team what you see!";
       case 2:

@@ -38,6 +38,8 @@ The game must be self-explanatory. No one should have to read docs to start.
 | BC-13 | Accessibility pass: colorblind-safe palette, large-text mode | P1 | todo |
 | BC-14 | PWA offline polish + install prompt + update toast | P2 | done |
 | BC-15 | Performance pass on low-end Android | P2 | todo |
+| BC-16 | Keyboard controls (WASD/arrows) + clearer control hints | P0 | done |
+| BC-17 | Fix stale-asset cache: network-first service worker | P0 | done |
 
 ## Definition of done (per ticket)
 - Acceptance criteria met and checked off in the issue.

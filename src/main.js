@@ -326,6 +326,7 @@ document.getElementById("btn-ping").addEventListener("click", () => {
   net.send("ping", { id: net.id, x: me.x, y: me.y });
 });
 document.getElementById("btn-exit-game").addEventListener("click", leaveAll);
+document.getElementById("btn-help-game").addEventListener("click", startTutorial);
 document.getElementById("btn-sound").addEventListener("click", () => {
   initAudio();
   setEnabled(!isEnabled());
