@@ -23,6 +23,7 @@
       <p class="hint">Just want to look? Start a solo run instantly — no code needed.</p>
       <button id="btn-howto" class="btn ghost">How to play</button>
       <button id="btn-daily" class="btn ghost">Daily dungeon</button>
+      <button id="btn-bestiary" class="btn ghost">Bestiary</button>
       <div class="divider">or play with others</div>
       <label>Nickname</label>
       <input id="nickname" maxlength="14" placeholder="e.g. Nana" autocomplete="off" />
@@ -89,5 +90,18 @@
   </section>
 
   <script type="module" src="src/main.js"></script>
+  <div id="modal-bestiary" class="modal">
+    <div class="modal-card">
+      <h2>Bestiary</h2>
+      <p class="tag">Every beast has a weakness. Adapt your hunt.</p>
+      <ul class="bestiary">
+        <li><b>Armored</b> — front is armored. Strike from <i>behind</i> for double damage.</li>
+        <li><b>Fearful</b> — enrages early (60% HP) and moves faster.</li>
+        <li><b>Blind</b> — hunts by sound. It targets whoever moved most recently.</li>
+      </ul>
+      <p class="hint">Parts (head / legs / tail) only take damage when <b>2 hunters hit the same part within 3s</b>. The Hammer breaks legs faster. Break a part to <b>TOPPLE</b> the beast for bonus damage.</p>
+      <button id="btn-close-bestiary" class="btn primary">Got it</button>
+    </div>
+  </div>
 </body>
 </html>

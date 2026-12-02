@@ -1,18 +1,33 @@
-// Monster Hunt: co-op beast slaying. No traps.
-// Core co-op hook: the beast is only visible when close OR when a teammate
-// fires a Flare. Hunters have classes; downed hunters must be revived.
+// Monster Hunt: co-op beast slaying.
+// Co-op hooks: the beast is only visible when close OR when flared; parts take
+// damage only when 2+ hunters strike within a window (solo-relaxed); one hunter
+// is the Tracker (sees the beast on the minimap at any range); revives are a
+// shared team resource.
 import { generateDungeon, computeReveal, idx, TILE } from "./dungeon.js";
+import { xmur3 } from "./rng.js";
 
-export const SIGHT = 4; // beast visible within this range
+export const SIGHT = 4;
 export const FLARE_MS = 5000;
+export const TOPPLE_MS = 4000;
+const PART_WINDOW = 3000;
 const MOVE_MS = 850;
 const RUN_MS = 8 * 60 * 1000;
 
 export const CLASSES = [
-  { id: "blade", name: "Blade", range: 1, dmg: 3, cd: 420, color: "#5ad1ff" },
-  { id: "bow", name: "Bow", range: 3, dmg: 1, cd: 300, color: "#7CFFB2" },
-  { id: "hammer", name: "Hammer", range: 1, dmg: 5, cd: 780, color: "#ffd166" },
+  { id: "blade", name: "Blade", range: 1, dmg: 3, cd: 420, color: "#5ad1ff", perk: "Balanced" },
+  { id: "bow", name: "Bow", range: 3, dmg: 1, cd: 300, color: "#7CFFB2", perk: "Ranged" },
+  { id: "hammer", name: "Hammer", range: 1, dmg: 4, cd: 760, color: "#ffd166", perk: "Breaks parts" },
 ];
+
+export const WEAKNESSES = {
+  armor: { name: "Armored", desc: "Front is armored — strike from BEHIND for double damage." },
+  fear: { name: "Fearful", desc: "Enrages early (at 60% HP) and moves faster." },
+  sound: { name: "Blind", desc: "Hunts by sound — it targets whoever moved most recently." },
+};
+
+function hashSeed(seed) {
+  return xmur3(String(seed))();
+}
 
 export class Game {
   constructor({ seed, localId, emit }) {
@@ -27,8 +42,12 @@ export class Game {
     this.startedAt = Date.now();
     this.endsAt = this.startedAt + RUN_MS;
     this.revealUntil = 0;
+    this.reviveTokens = 2;
     this.monster = null;
     this._nextMove = 0;
+    this._lastMover = null;
+    const wk = Object.keys(WEAKNESSES);
+    this.weakness = wk[hashSeed(seed) % wk.length];
   }
 
   initMonster() {
@@ -44,13 +63,28 @@ export class Game {
           best = { x, y };
         }
       }
-    const maxHp = 24 + Object.keys(this.players).length * 6;
-    this.monster = { x: best.x, y: best.y, hp: maxHp, maxHp };
+    const players = Object.keys(this.players).length || 1;
+    const maxHp = 24 + players * 6;
+    const scale = 1 + (players - 1) * 0.15;
+    this.monster = {
+      x: best.x,
+      y: best.y,
+      hp: maxHp,
+      maxHp,
+      facing: { x: 0, y: 1 },
+      toppledUntil: 0,
+      enraged: false,
+      parts: [
+        { id: "head", name: "Head", kind: "head", hp: Math.round(6 * scale), maxHp: Math.round(6 * scale), broken: false, hits: [] },
+        { id: "legs", name: "Legs", kind: "legs", hp: Math.round(8 * scale), maxHp: Math.round(8 * scale), broken: false, hits: [] },
+        { id: "tail", name: "Tail", kind: "tail", hp: Math.round(5 * scale), maxHp: Math.round(5 * scale), broken: false, hits: [] },
+      ],
+    };
   }
 
   addPlayer({ id, nickname, isHost }) {
-    const idx = Object.keys(this.players).length;
-    const cls = CLASSES[idx % CLASSES.length];
+    const n = Object.keys(this.players).length;
+    const cls = CLASSES[n % CLASSES.length];
     const spawn = this.dungeon.spawn;
     this.players[id] = {
       id,
@@ -64,6 +98,7 @@ export class Game {
       maxHp: 3,
       downed: false,
       atkCd: 0,
+      tracker: n === 0, // first hunter is the Tracker
     };
     if (id === this.localId) this.revealAround();
   }
@@ -82,6 +117,15 @@ export class Game {
     if (!this.monster || !p) return false;
     const d = Math.max(Math.abs(p.x - this.monster.x), Math.abs(p.y - this.monster.y));
     return d <= SIGHT || Date.now() < this.revealUntil;
+  }
+
+  partAnchors() {
+    const m = this.monster;
+    return [
+      { id: "head", name: "Head", kind: "head", x: m.x + m.facing.x, y: m.y + m.facing.y },
+      { id: "legs", name: "Legs", kind: "legs", x: m.x - m.facing.x, y: m.y - m.facing.y },
+      { id: "tail", name: "Tail", kind: "tail", x: m.x + m.facing.y, y: m.y - m.facing.x },
+    ];
   }
 
   revealAround() {
@@ -106,17 +150,12 @@ export class Game {
     if (s.revealed) for (const i of s.revealed) this.revealedUnion.add(i);
     if (s.endsAt) this.endsAt = s.endsAt;
     if (typeof s.revealUntil === "number") this.revealUntil = s.revealUntil;
-    if (s.monster) this.monster = { ...this.monster, x: s.monster.x, y: s.monster.y, hp: s.monster.hp, maxHp: s.monster.maxHp };
+    if (typeof s.reviveTokens === "number") this.reviveTokens = s.reviveTokens;
+    if (s.monster) this.monster = { ...this.monster, ...s.monster };
     if (s.players) {
       for (const p of s.players) {
         if (!this.players[p.id]) this.addPlayer(p);
-        else Object.assign(this.players[p.id], {
-          x: p.x,
-          y: p.y,
-          nickname: p.nickname,
-          hp: p.hp,
-          downed: p.downed,
-        });
+        else Object.assign(this.players[p.id], { x: p.x, y: p.y, nickname: p.nickname, hp: p.hp, downed: p.downed });
       }
     }
     this.revealAround();
@@ -155,6 +194,7 @@ export class Game {
     if (!this.canWalk(nx, ny)) return;
     me.x = nx;
     me.y = ny;
+    this._lastMover = me.id;
     this.afterMove();
   }
   stepToward(tx, ty) {
@@ -172,16 +212,17 @@ export class Game {
     const me = this.me();
     this.revealAround();
     this.emit("pos", { id: this.localId, x: me.x, y: me.y });
-    // Auto-revive adjacent downed teammate.
     this.tryRevive(me);
   }
 
   tryRevive(me) {
+    if (this.reviveTokens <= 0) return;
     for (const p of Object.values(this.players)) {
       if (p.id !== me.id && p.downed && Math.max(Math.abs(p.x - me.x), Math.abs(p.y - me.y)) <= 1) {
         p.downed = false;
         p.hp = 1;
-        this.emit("revive", { id: p.id });
+        this.reviveTokens--;
+        this.emit("revive", { id: p.id, tokens: this.reviveTokens });
       }
     }
   }
@@ -197,7 +238,80 @@ export class Game {
     const d = Math.max(Math.abs(me.x - m.x), Math.abs(me.y - m.y));
     if (d > cls.range) return;
     me.atkCd = now + cls.cd;
-    this.damageMonster(cls.dmg);
+
+    // Pick the nearest unbroken part.
+    const anchors = this.partAnchors();
+    let target = null;
+    let bd = Infinity;
+    for (const a of anchors) {
+      const part = m.parts.find((p) => p.id === a.id);
+      if (!part || part.broken) continue;
+      const dd = Math.max(Math.abs(me.x - a.x), Math.abs(me.y - a.y));
+      if (dd < bd) {
+        bd = dd;
+        target = { a, part };
+      }
+    }
+    if (!target) return;
+    const { a, part } = target;
+
+    part.hits.push({ by: me.id, t: now });
+    part.hits = part.hits.filter((h) => now - h.t <= PART_WINDOW);
+    const distinct = new Set(part.hits.map((h) => h.by)).size;
+    const onlyOne = Object.keys(this.players).length <= 1;
+    if (distinct < 2 && !onlyOne) {
+      this.emit("partWait", { part: part.id });
+      return;
+    }
+
+    // Damage calc.
+    let dmg = cls.dmg;
+    if (cls.id === "hammer" && part.kind === "legs") dmg = Math.round(dmg * 1.5);
+    if (now < m.toppledUntil) dmg = Math.round(dmg * 1.5);
+    if (this.weakness === "armor") {
+      const vx = me.x - m.x;
+      const vy = me.y - m.y;
+      const front = vx * m.facing.x + vy * m.facing.y > 0;
+      dmg = front ? Math.max(1, Math.round(dmg * 0.5)) : dmg * 2;
+    }
+    part.hp -= dmg;
+    m.hp -= dmg;
+    this.emit("partHit", { part: part.id, hp: part.hp, dmg, x: a.x, y: a.y });
+
+    if (part.hp <= 0 && !part.broken) {
+      part.broken = true;
+      m.toppledUntil = now + TOPPLE_MS;
+      m.hp -= 4; // topple bonus
+      this.emit("topple", { part: part.id, x: m.x, y: m.y });
+    }
+    if (m.hp <= 0) this.end("win");
+  }
+
+  applyPartHit(partId, dmg) {
+    const m = this.monster;
+    if (!m) return;
+    const part = m.parts.find((p) => p.id === partId);
+    if (part) part.hp -= dmg;
+    m.hp -= dmg;
+    if (m.hp <= 0) this.end("win");
+  }
+  applyTopple(partId) {
+    const m = this.monster;
+    if (!m) return;
+    const part = m.parts.find((p) => p.id === partId);
+    if (part) part.broken = true;
+    m.toppledUntil = Date.now() + TOPPLE_MS;
+  }
+  applyEnrage() {
+    if (this.monster) this.monster.enraged = true;
+  }
+  applyRevive(id, tokens) {
+    const p = this.players[id];
+    if (p) {
+      p.downed = false;
+      p.hp = 1;
+    }
+    this.reviveTokens = tokens;
   }
 
   flare() {
@@ -205,22 +319,6 @@ export class Game {
     this.revealUntil = Date.now() + FLARE_MS;
     this.emit("flare", { until: this.revealUntil });
     if (this.monster) this.emit("monster", { x: this.monster.x, y: this.monster.y });
-  }
-
-  damageMonster(n) {
-    const m = this.monster;
-    if (!m) return;
-    m.hp -= n;
-    this.emit("monsterHit", { dmg: n, hp: m.hp, x: m.x, y: m.y });
-    if (m.hp <= 0) this.end("win");
-  }
-
-  // Non-authority / remote: apply an attack broadcast.
-  applyMonsterHit(n, x, y) {
-    const m = this.monster;
-    if (!m || this.status !== "running") return;
-    m.hp -= n;
-    if (m.hp <= 0) this.end("win");
   }
 
   hitHunter(id) {
@@ -235,11 +333,18 @@ export class Game {
     if (Object.values(this.players).every((q) => q.downed)) this.end("lose");
   }
 
-  // Authority-only.
   updateAuthority(now) {
     if (this.status !== "running") return;
-    if (this.monster && now >= this._nextMove) {
-      this._nextMove = now + MOVE_MS;
+    const m = this.monster;
+    if (!m) return;
+    // Enrage.
+    const threshold = this.weakness === "fear" ? 0.6 : 0.5;
+    if (!m.enraged && m.hp <= m.maxHp * threshold) {
+      m.enraged = true;
+      this.emit("enrage");
+    }
+    if (now >= this._nextMove && now >= m.toppledUntil) {
+      this._nextMove = now + (m.enraged ? MOVE_MS * 0.6 : MOVE_MS);
       this.moveMonster();
     }
   }
@@ -252,7 +357,8 @@ export class Game {
     let target = any[0];
     let bd = Infinity;
     for (const p of any) {
-      const d = Math.abs(p.x - m.x) + Math.abs(p.y - m.y);
+      let d = Math.abs(p.x - m.x) + Math.abs(p.y - m.y);
+      if (this.weakness === "sound" && p.id === this._lastMover) d -= 100; // prioritize last mover
       if (d < bd) {
         bd = d;
         target = p;
@@ -260,6 +366,7 @@ export class Game {
     }
     const dx = Math.sign(target.x - m.x);
     const dy = Math.sign(target.y - m.y);
+    m.facing = { x: dx, y: dy };
     const tries =
       Math.abs(target.x - m.x) >= Math.abs(target.y - m.y)
         ? [[dx, 0], [0, dy]]
@@ -272,7 +379,6 @@ export class Game {
       }
     }
     this.emit("monster", { x: m.x, y: m.y });
-    // Attack adjacent hunter.
     for (const p of any) {
       if (Math.max(Math.abs(p.x - m.x), Math.abs(p.y - m.y)) <= 1) {
         this.hitHunter(p.id);

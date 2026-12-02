@@ -1,7 +1,7 @@
 import { Net } from "./net.js";
 import { Renderer } from "./render.js";
 import { Input } from "./input.js";
-import { Game, CLASSES } from "./game.js";
+import { Game, CLASSES, WEAKNESSES } from "./game.js";
 import { Tutorial, createTutorialDungeon } from "./tutorial.js";
 import {
   initAudio,
@@ -10,12 +10,13 @@ import {
   startMusic,
   stopMusic,
   setIntensity,
-  sfxRelic,
   sfxAttack,
   sfxHit,
   sfxFlare,
   sfxRoar,
   sfxDown,
+  sfxTopple,
+  sfxEnrage,
   sfxWin,
   sfxLose,
   speak,
@@ -51,6 +52,12 @@ document.getElementById("btn-daily").addEventListener("click", () => {
   setMsg("#home-msg", "");
   startRun("daily:" + new Date().toISOString().slice(0, 10));
 });
+document.getElementById("btn-bestiary").addEventListener("click", () =>
+  document.getElementById("modal-bestiary").classList.add("open")
+);
+document.getElementById("btn-close-bestiary").addEventListener("click", () =>
+  document.getElementById("modal-bestiary").classList.remove("open")
+);
 document.getElementById("btn-copy-seed").addEventListener("click", async () => {
   const seed = (document.getElementById("summary-seed").textContent || "").replace(/^Seed:\s*/, "");
   try {
@@ -138,6 +145,7 @@ function broadcastSync() {
     revealed: [...game.revealedUnion],
     endsAt: game.endsAt,
     revealUntil: game.revealUntil,
+    reviveTokens: game.reviveTokens,
     monster: game.monster,
     players: Object.values(game.players).map((p) => ({
       id: p.id,
@@ -162,6 +170,26 @@ net.on("monsterHit", ({ dmg, x, y }) => {
   renderer.addShake(6);
   renderer.burst(x, y, "#ff2d55", 12);
 });
+net.on("partHit", ({ part, dmg, x, y }) => {
+  if (!game || isAuth()) return;
+  game.applyPartHit(part, dmg);
+  sfxHit();
+  renderer.addShake(5);
+  renderer.burst(x, y, "#ffd166", 10);
+});
+net.on("topple", ({ part }) => {
+  if (!game || isAuth()) return;
+  game.applyTopple(part);
+  sfxTopple();
+  renderer.addShake(16);
+  speak("Toppled");
+});
+net.on("enrage", () => {
+  if (!game || isAuth()) return;
+  game.applyEnrage();
+  sfxEnrage();
+  speak("Enraged");
+});
 net.on("hunterHit", ({ id, hp, downed }) => {
   if (!game || isAuth()) return;
   const p = game.players[id];
@@ -178,8 +206,9 @@ net.on("flare", ({ until }) => {
   game.revealUntil = until;
   sfxFlare();
 });
-net.on("revive", ({ id }) => {
+net.on("revive", ({ id, tokens }) => {
   if (!game) return;
+  if (typeof tokens === "number" && !isAuth()) game.reviveTokens = tokens;
   const p = game.players[id];
   if (p) {
     p.downed = false;
@@ -237,6 +266,19 @@ function localSfx(t, p) {
     sfxHit();
     renderer.addShake(6);
     renderer.burst(p.x, p.y, "#ff2d55", 12);
+  } else if (t === "partHit") {
+    sfxHit();
+    renderer.addShake(5);
+    renderer.burst(p.x, p.y, "#ffd166", 10);
+  } else if (t === "topple") {
+    sfxTopple();
+    renderer.addShake(16);
+    speak("Toppled");
+  } else if (t === "enrage") {
+    sfxEnrage();
+    speak("Enraged");
+  } else if (t === "partWait") {
+    speak("Needs two hunters");
   } else if (t === "hunterHit") {
     if (p.downed) sfxDown();
     else sfxHit();
@@ -353,12 +395,15 @@ function loop() {
 
 function objectiveText(g) {
   const me = g.me();
-  if (me.downed) return "You're DOWN — a teammate must stand next to you to revive!";
+  if (me.downed) return "You're DOWN — a teammate must reach you (uses a revive token)!";
   const downed = Object.values(g.players).find((p) => p.downed);
-  if (downed) return `${downed.nickname} is DOWN — get close to revive them!`;
+  if (downed) return `${downed.nickname} is DOWN — get close to revive them (${g.reviveTokens} tokens)!`;
   if (g.monster && g.monster.hp <= 0) return "Beast slain!";
-  if (g.revealUntil > Date.now()) return "Beast revealed! Attack it now!";
-  return "Hunt the beast: FLARE to reveal it, then ATTACK. Stay together.";
+  if (g.monster && Date.now() < g.monster.toppledUntil) return "TOPPLED! Hit it now for bonus damage!";
+  if (g.revealUntil > Date.now()) return "Beast revealed! Break a part — 2 hunters hit the same part!";
+  const wk = WEAKNESSES[g.weakness];
+  if (me.tracker) return `You are the TRACKER — the beast is on your minimap. ${wk.desc}`;
+  return `Hunt: FLARE, then 2 hunters hit the same part. Weakness: ${wk.name}.`;
 }
 
 // ---------- Input ----------

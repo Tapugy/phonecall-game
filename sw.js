@@ -1,5 +1,5 @@
 // Network-first service worker: updates load immediately, offline still works.
-const CACHE = "blind-cartographers-v4";
+const CACHE = "blind-cartographers-v5";
 const PRECACHE = [
   "./",
   "./index.html",

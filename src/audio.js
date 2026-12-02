@@ -70,6 +70,14 @@ export function sfxRoar() {
 export function sfxDown() {
   [300, 200, 120].forEach((f, i) => setTimeout(() => tone(f, 0.3, "square", 0.1), i * 150));
 }
+export function sfxTopple() {
+  [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.2, "square", 0.1), i * 90));
+  setTimeout(() => tone(80, 0.4, "sawtooth", 0.16), 200);
+}
+export function sfxEnrage() {
+  tone(60, 0.6, "sawtooth", 0.18);
+  setTimeout(() => tone(90, 0.5, "sawtooth", 0.14), 200);
+}
 
 // ---- Procedural ambient music ----
 export function startMusic() {

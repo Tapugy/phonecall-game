@@ -35,6 +35,13 @@ Pivot from "map + avoid" to "hunt a beast together". Traps removed (unfun).
 | BC-24 | Flare reveal (co-op: reveal beast to team) replacing traps | P0 | done |
 | BC-25 | Pixel-art sprites for hunters, beast, and tiles | P0 | done |
 
+## Milestone G — Depth pass (P0, done)
+| ID | Title | Priority | Status |
+|----|-------|----------|--------|
+| BC-26 | Break-a-part topple finisher (2 hunters, solo-relaxed) | P0 | done |
+| BC-27 | Beast weakness (armor/fear/sound) + enrage + bestiary card | P0 | done |
+| BC-28 | Class identity + Tracker overview role + shared revive tokens | P0 | done |
+
 ## Milestone C — "One more run" (P1/P2)
 | ID | Title | Priority | Status |
 |----|-------|----------|--------|

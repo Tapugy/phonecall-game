@@ -138,8 +138,13 @@ export class Renderer {
       const { sx, sy } = this.worldToScreen(monster.x, monster.y);
       const size = T * 1.7;
       ctx.save();
-      ctx.shadowColor = "#ff2d55";
-      ctx.shadowBlur = 18;
+      if (monster.enraged) {
+        ctx.shadowColor = "#ff2d55";
+        ctx.shadowBlur = 30;
+      } else {
+        ctx.shadowColor = "#ff2d55";
+        ctx.shadowBlur = 18;
+      }
       drawSprite(ctx, MONSTER, MONSTER_PALETTE, sx + T / 2 - size / 2, sy + T / 2 - size / 2, size);
       ctx.restore();
       // HP bar above beast.
@@ -148,8 +153,26 @@ export class Renderer {
       const by = sy - T * 0.5;
       ctx.fillStyle = "rgba(0,0,0,.6)";
       ctx.fillRect(bx, by, bw, 5);
-      ctx.fillStyle = "#ff2d55";
+      ctx.fillStyle = monster.enraged ? "#ff2d55" : "#ff6b3d";
       ctx.fillRect(bx, by, bw * Math.max(0, monster.hp / monster.maxHp), 5);
+      // Part pips.
+      if (monster.parts) {
+        const pw = bw / monster.parts.length;
+        monster.parts.forEach((part, i) => {
+          const px = bx + i * pw;
+          const py = by + 7;
+          ctx.fillStyle = "rgba(0,0,0,.6)";
+          ctx.fillRect(px, py, pw - 2, 4);
+          ctx.fillStyle = part.broken ? "#555" : part.kind === "legs" ? "#ffd166" : "#7CFFB2";
+          ctx.fillRect(px, py, (pw - 2) * Math.max(0, part.hp / part.maxHp), 4);
+        });
+      }
+      if (Date.now() < monster.toppledUntil) {
+        ctx.fillStyle = "#ffd166";
+        ctx.font = `bold ${Math.floor(T * 0.5)}px system-ui`;
+        ctx.textAlign = "center";
+        ctx.fillText("TOPPLED!", sx + T / 2, sy - T * 0.9);
+      }
     }
 
     // Hunters.
@@ -218,7 +241,7 @@ export class Renderer {
         m.fillStyle = COLORS[tiles[i]] || COLORS[TILE.WALL];
         m.fillRect(x * scale, y * scale, scale, scale);
       }
-    if (monster && monsterVisible) {
+    if (monster && (monsterVisible || me.tracker)) {
       m.fillStyle = "#ff2d55";
       m.fillRect(monster.x * scale - 1, monster.y * scale - 1, scale + 2, scale + 2);
     }

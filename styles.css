@@ -106,3 +106,11 @@ input:focus { border-color: var(--accent); }
 
 .stats { gap: 8px; font-size: 1.05rem; }
 .stats div { display: flex; justify-content: space-between; }
+
+.modal { display: none; position: fixed; inset: 0; background: #04060cdd; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
+.modal.open { display: flex; }
+.modal-card { background: var(--panel); border: 1px solid #26304f; border-radius: 16px; padding: 20px; width: min(440px, 94vw); }
+.modal-card h2 { margin: 0 0 6px; }
+.bestiary { list-style: none; padding: 0; margin: 10px 0; display: flex; flex-direction: column; gap: 8px; }
+.bestiary li { background: #0e1424; border: 1px solid #2c3658; border-radius: 10px; padding: 10px 12px; font-size: .95rem; }
+.bestiary b { color: var(--accent-2); }
