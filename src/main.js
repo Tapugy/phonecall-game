@@ -35,6 +35,7 @@ document.getElementById("btn-create").addEventListener("click", async () => {
   const code = await net.createRoom(nick);
   document.getElementById("lobby-code").textContent = code;
   show("lobby");
+  refreshLobby();
 });
 
 document.getElementById("btn-join").addEventListener("click", async () => {
@@ -45,9 +46,30 @@ document.getElementById("btn-join").addEventListener("click", async () => {
   await net.joinRoom(code, nick);
   document.getElementById("lobby-code").textContent = net.code;
   show("lobby");
+  refreshLobby();
 });
 
 document.getElementById("btn-leave-lobby").addEventListener("click", leaveAll);
+
+function refreshLobby() {
+  const host = net.isHost || net.mode === "solo";
+  const startBtn = document.getElementById("btn-start");
+  startBtn.disabled = !host;
+  startBtn.textContent = host ? "Start Run" : "Waiting for host…";
+  document.getElementById("lobby-hint").textContent = host
+    ? "Share this code. When everyone's in, tap Start Run."
+    : "You're in! The host will start the run.";
+  document.getElementById("btn-copy").textContent = "Copy code";
+}
+
+document.getElementById("btn-copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(net.code);
+    document.getElementById("btn-copy").textContent = "Copied!";
+  } catch {
+    document.getElementById("btn-copy").textContent = net.code;
+  }
+});
 
 // ---------- Lobby ----------
 document.getElementById("btn-start").addEventListener("click", () => {
@@ -74,6 +96,7 @@ net.on("roster", (roster) => {
       if (!roster.find((p) => p.id === id)) game.removePlayer(id);
   }
   renderRoster(roster, net.id);
+  if (!game) refreshLobby();
 });
 
 net.on("start", ({ seed, relicCount }) => startRun(seed, relicCount || 4));

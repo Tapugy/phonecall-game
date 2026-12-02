@@ -14,7 +14,7 @@ The game must be self-explanatory. No one should have to read docs to start.
 | BC-1 | First-run interactive tutorial (coach marks over a real mini-dungeon) | P0 | done |
 | BC-2 | Self-explanatory HUD: "what do I do now" objective banner | P0 | done |
 | BC-3 | Instant solo "Practice" path from the home screen (no code needed) | P0 | done |
-| BC-4 | Lobby clarity: big code, copy button, "waiting for host" states | P0 | todo |
+| BC-4 | Lobby clarity: big code, copy button, "waiting for host" states | P0 | done |
 | BC-5 | Read-aloud + audio cues for key events (relic, trap, exit open) | P1 | todo |
 
 ## Milestone B — "It actually works with real people" (P0/P1)
