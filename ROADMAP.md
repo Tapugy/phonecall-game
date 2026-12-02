@@ -30,13 +30,13 @@ The game must be self-explanatory. No one should have to read docs to start.
 |----|-------|----------|--------|
 | BC-10 | Procedural variety: dungeon themes (cave/temple/ice) | P2 | todo |
 | BC-11 | More trap types + counterplay descriptions | P2 | todo |
-| BC-12 | Daily seed + run summary share card | P2 | todo |
+| BC-12 | Daily seed + run summary share card | P2 | done |
 
 ## Milestone D — "Grandma-proof & robust" (P1/P2)
 | ID | Title | Priority | Status |
 |----|-------|----------|--------|
 | BC-13 | Accessibility pass: colorblind-safe palette, large-text mode | P1 | todo |
-| BC-14 | PWA offline polish + install prompt + update toast | P2 | todo |
+| BC-14 | PWA offline polish + install prompt + update toast | P2 | done |
 | BC-15 | Performance pass on low-end Android | P2 | todo |
 
 ## Definition of done (per ticket)

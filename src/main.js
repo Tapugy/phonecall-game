@@ -30,6 +30,20 @@ document.getElementById("btn-practice").addEventListener("click", () => {
 
 document.getElementById("btn-howto").addEventListener("click", startTutorial);
 
+document.getElementById("btn-daily").addEventListener("click", () => {
+  initAudio();
+  setMsg("#home-msg", "");
+  startRun("daily:" + new Date().toISOString().slice(0, 10), 3);
+});
+
+document.getElementById("btn-copy-seed").addEventListener("click", async () => {
+  const seed = (document.getElementById("summary-seed").textContent || "").replace(/^Seed:\s*/, "");
+  try {
+    await navigator.clipboard.writeText(seed);
+    document.getElementById("btn-copy-seed").textContent = "Copied!";
+  } catch {}
+});
+
 document.getElementById("btn-skip-tutorial").addEventListener("click", () => completeTutorial(true));
 
 document.getElementById("btn-create").addEventListener("click", async () => {
@@ -146,11 +160,11 @@ net.on("trap", ({ tile }) => {
   if (game.collapse >= 5) game.end("collapse");
 });
 net.on("ping", ({ id, x, y }) => game && game.addPing(id, x, y));
-net.on("end", ({ reason, stats }) => {
+net.on("end", ({ reason, stats, seed }) => {
   if (reason && stats) {
     if (reason === "win") sfxWin();
     else sfxLose();
-    finishRun(reason, stats);
+    finishRun(reason, stats, seed);
   }
 });
 
@@ -220,13 +234,13 @@ function startRun(seed, relicCount) {
   loop();
 }
 
-function finishRun(reason, stats) {
+function finishRun(reason, stats, seed) {
   if (finished && !game) return;
   finished = true;
   if (raf) cancelAnimationFrame(raf);
   raf = null;
   setObjective("");
-  showSummary(stats, reason);
+  showSummary(stats, reason, seed || "");
   show("summary");
 }
 
@@ -259,7 +273,7 @@ function loop() {
   }
   if (game.status === "ended" && !finished) {
     finished = true;
-    finishRun(game.endReason || "resolve", game.stats());
+    finishRun(game.endReason || "resolve", game.stats(), game.dungeon.seed);
     return;
   }
   renderer.draw({
@@ -340,3 +354,25 @@ window.addEventListener("load", () => {
   } catch {}
   if (!done) startTutorial();
 });
+
+// PWA install prompt.
+let deferredPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById("btn-install").style.display = "block";
+});
+document.getElementById("btn-install").addEventListener("click", async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  document.getElementById("btn-install").style.display = "none";
+});
+
+// Update toast: a new service worker is waiting.
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    setMsg("#home-msg", "Update ready — refresh to get the latest.");
+  });
+}

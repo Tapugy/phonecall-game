@@ -15,10 +15,12 @@
   <section id="screen-home" class="screen active">
     <h1 class="logo">Blind Cartographers</h1>
     <p class="tag">A co-op dungeon you can only see by talking.</p>
+    <button id="btn-install" class="btn primary" style="display:none">Install app</button>
     <div class="card">
       <button id="btn-practice" class="btn primary big">Practice (solo)</button>
       <p class="hint">Just want to look? Start a solo run instantly — no code needed.</p>
       <button id="btn-howto" class="btn ghost">How to play</button>
+      <button id="btn-daily" class="btn ghost">Daily dungeon</button>
       <div class="divider">or play with others</div>
       <label>Nickname</label>
       <input id="nickname" maxlength="14" placeholder="e.g. Nana" autocomplete="off" />
@@ -77,6 +79,8 @@
   <section id="screen-summary" class="screen">
     <h2 id="summary-title">Run Complete</h2>
     <div class="card stats" id="summary-stats"></div>
+    <p id="summary-seed" class="hint"></p>
+    <button id="btn-copy-seed" class="btn ghost small">Copy seed</button>
     <button id="btn-newdungeon" class="btn primary">New Dungeon</button>
     <button id="btn-leave-summary" class="btn ghost">Leave</button>
   </section>

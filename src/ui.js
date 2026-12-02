@@ -40,7 +40,7 @@ export function setHud({ relics, relicTotal, collapse, remainingMs }) {
   $("#hud-timer").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-export function showSummary(stats, reason) {
+export function showSummary(stats, reason, seed) {
   const titles = { win: "You Escaped!", collapse: "The Dungeon Collapsed", timeout: "Time's Up" };
   $("#summary-title").textContent = titles[reason] || "Run Complete";
   const box = $("#summary-stats");
@@ -49,4 +49,8 @@ export function showSummary(stats, reason) {
     <div><span>Relics</span><b>${stats.relics}/${stats.relicTotal}</b></div>
     <div><span>Traps hit</span><b>${stats.collapse}</b></div>
     <div><span>Time</span><b>${Math.round(stats.ms / 1000)}s</b></div>`;
+  const seedEl = $("#summary-seed");
+  if (seedEl) seedEl.textContent = seed ? `Seed: ${seed}` : "";
+  const copyBtn = $("#btn-copy-seed");
+  if (copyBtn) copyBtn.style.display = seed ? "block" : "none";
 }

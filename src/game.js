@@ -161,7 +161,7 @@ export class Game {
     if (this.status === "ended") return;
     this.status = "ended";
     this.endReason = reason;
-    this.emit("end", { reason, stats: this.stats() });
+    this.emit("end", { reason, stats: this.stats(), seed: this.dungeon.seed });
   }
 
   stats() {
