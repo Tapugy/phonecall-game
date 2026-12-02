@@ -3,6 +3,7 @@ import { Renderer } from "./render.js";
 import { Input } from "./input.js";
 import { Game } from "./game.js";
 import { Tutorial, createTutorialDungeon } from "./tutorial.js";
+import { initAudio, setEnabled, isEnabled, sfxRelic, sfxTrap, sfxExit, sfxWin, sfxLose, speak } from "./audio.js";
 import { show, setMsg, renderRoster, setHud, setObjective, showSummary } from "./ui.js";
 
 const net = new Net();
@@ -11,6 +12,7 @@ let renderer = null;
 let raf = null;
 let finished = false;
 let tutorial = null;
+let prevExitOpen = false;
 const TUTORIAL_KEY = "bc_tutorial_done";
 
 const board = document.getElementById("board");
@@ -21,6 +23,7 @@ window.addEventListener("resize", () => renderer.resize());
 
 // ---------- Home ----------
 document.getElementById("btn-practice").addEventListener("click", () => {
+  initAudio();
   setMsg("#home-msg", "");
   startRun("practice:" + Date.now(), 3);
 });
@@ -74,6 +77,7 @@ document.getElementById("btn-copy").addEventListener("click", async () => {
 // ---------- Lobby ----------
 document.getElementById("btn-start").addEventListener("click", () => {
   if (!net.isHost && net.mode === "realtime") return; // only host starts
+  initAudio();
   const seed = net.code + ":" + Date.now();
   net.send("start", { seed, relicCount: 4 });
   startRun(seed, 4);
@@ -82,6 +86,7 @@ document.getElementById("btn-start").addEventListener("click", () => {
 // ---------- Summary ----------
 document.getElementById("btn-newdungeon").addEventListener("click", () => {
   if (!net.isHost && net.mode === "realtime") return;
+  initAudio();
   const seed = net.code + ":" + Date.now();
   net.send("start", { seed, relicCount: 4 });
   startRun(seed, 4);
@@ -102,16 +107,27 @@ net.on("roster", (roster) => {
 net.on("start", ({ seed, relicCount }) => startRun(seed, relicCount || 4));
 net.on("pos", ({ id, x, y }) => game && game.setRemotePos(id, x, y));
 net.on("reveal", ({ tiles }) => game && game.applyRemoteReveal(tiles));
-net.on("relic", ({ id }) => game && game.collected.add(id));
+net.on("relic", ({ id }) => {
+  if (!game) return;
+  game.collected.add(id);
+  sfxRelic();
+  speak("Relic found");
+});
 net.on("trap", ({ tile }) => {
   if (!game) return;
   game.triggered.add(tile);
   game.collapse++;
+  sfxTrap();
+  speak("Trap");
   if (game.collapse >= 5) game.end("collapse");
 });
 net.on("ping", ({ id, x, y }) => game && game.addPing(id, x, y));
 net.on("end", ({ reason, stats }) => {
-  if (reason && stats) finishRun(reason, stats);
+  if (reason && stats) {
+    if (reason === "win") sfxWin();
+    else sfxLose();
+    finishRun(reason, stats);
+  }
 });
 
 // ---------- Tutorial ----------
@@ -146,12 +162,31 @@ function completeTutorial(skipped) {
 }
 
 // ---------- Game lifecycle ----------
+function localSfx(t, p) {
+  if (t === "relic") {
+    sfxRelic();
+    speak("Relic found");
+  } else if (t === "trap") {
+    sfxTrap();
+    speak("Trap");
+  } else if (t === "end") {
+    if (p.reason === "win") {
+      sfxWin();
+      speak("You escaped");
+    } else {
+      sfxLose();
+      speak("Run over");
+    }
+  }
+}
+
 function startRun(seed, relicCount) {
   if (raf) cancelAnimationFrame(raf);
   finished = false;
   tutorial = null;
   document.getElementById("btn-skip-tutorial").style.display = "none";
-  game = new Game({ seed, relicCount, localId: net.id, emit: (t, p) => net.send(t, p) });
+  game = new Game({ seed, relicCount, localId: net.id, emit: (t, p) => { net.send(t, p); localSfx(t, p); } });
+  prevExitOpen = false;
   for (const p of net.roster) game.addPlayer(p);
   if (!game.players[net.id]) game.addPlayer({ id: net.id, nickname: "You", isHost: net.isHost });
   show("game");
@@ -216,6 +251,12 @@ function loop() {
     remainingMs: game.remainingMs(),
   });
   setObjective(objectiveText(game));
+  const open = game.exitUnlocked();
+  if (open && !prevExitOpen) {
+    sfxExit();
+    speak("Exit open");
+  }
+  prevExitOpen = open;
   raf = requestAnimationFrame(loop);
 }
 
@@ -245,6 +286,11 @@ document.getElementById("btn-ping").addEventListener("click", () => {
   net.send("ping", { id: net.id, x: me.x, y: me.y });
 });
 document.getElementById("btn-exit-game").addEventListener("click", leaveAll);
+document.getElementById("btn-sound").addEventListener("click", () => {
+  initAudio();
+  setEnabled(!isEnabled());
+  document.getElementById("btn-sound").textContent = "Sound: " + (isEnabled() ? "on" : "off");
+});
 
 function leaveAll() {
   if (raf) cancelAnimationFrame(raf);

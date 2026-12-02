@@ -14,7 +14,8 @@ const ASSETS = [
   "./src/render.js",
   "./src/input.js",
   "./src/game.js",
-  "./src/tutorial.js"
+  "./src/tutorial.js",
+  "./src/audio.js"
 ];
 
 self.addEventListener("install", (e) => {
