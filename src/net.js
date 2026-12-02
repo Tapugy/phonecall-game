@@ -101,6 +101,19 @@ export class Net {
       await ch.subscribe((status) => {
         if (status === "SUBSCRIBED") ch.track(this.self);
       });
+
+      // Reconnect hardening: re-assert presence and request a resync when
+      // the browser comes back online or the tab is foregrounded.
+      window.addEventListener("online", () => {
+        if (this.channel) this.channel.track(this.self);
+        this.fire("needSync");
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && this.channel) {
+          this.channel.track(this.self);
+          this.fire("needSync");
+        }
+      });
     } else {
       // Solo: roster is just me.
       this.roster = [this.self];

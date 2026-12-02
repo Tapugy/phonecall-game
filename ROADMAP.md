@@ -21,9 +21,9 @@ The game must be self-explanatory. No one should have to read docs to start.
 | ID | Title | Priority | Status |
 |----|-------|----------|--------|
 | BC-6 | Two-client E2E sync test (Supabase) in CI/manual checklist | P0 | todo |
-| BC-7 | Reconnect + host-migration hardening (drop call, background app) | P1 | todo |
-| BC-8 | Late-joiner flow: spawn, reveal patch, "catch up" hint | P1 | todo |
-| BC-9 | Anti-desync: server-authoritative seed + state resync | P1 | todo |
+| BC-7 | Reconnect + host-migration hardening (drop call, background app) | P1 | done |
+| BC-8 | Late-joiner flow: spawn, reveal patch, "catch up" hint | P1 | done |
+| BC-9 | Anti-desync: server-authoritative seed + state resync | P1 | done |
 
 ## Milestone C — "One more run" (P1/P2)
 | ID | Title | Priority | Status |

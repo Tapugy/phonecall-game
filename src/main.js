@@ -99,10 +99,34 @@ net.on("roster", (roster) => {
     for (const p of roster) if (!game.players[p.id]) game.addPlayer(p);
     for (const id of Object.keys(game.players))
       if (!roster.find((p) => p.id === id)) game.removePlayer(id);
+    if (net.isHost) broadcastSync();
   }
   renderRoster(roster, net.id);
   if (!game) refreshLobby();
 });
+
+net.on("sync", (s) => game && game.applySync(s));
+net.on("needSync", () => {
+  if (net.isHost) broadcastSync();
+});
+
+function broadcastSync() {
+  if (!game || !net.isHost) return;
+  net.send("sync", {
+    revealed: [...game.revealedUnion],
+    collected: [...game.collected],
+    triggered: [...game.triggered],
+    collapse: game.collapse,
+    endsAt: game.endsAt,
+    players: Object.values(game.players).map((p) => ({
+      id: p.id,
+      nickname: p.nickname,
+      x: p.x,
+      y: p.y,
+      isHost: p.isHost,
+    })),
+  });
+}
 
 net.on("start", ({ seed, relicCount }) => startRun(seed, relicCount || 4));
 net.on("pos", ({ id, x, y }) => game && game.setRemotePos(id, x, y));
@@ -191,6 +215,8 @@ function startRun(seed, relicCount) {
   if (!game.players[net.id]) game.addPlayer({ id: net.id, nickname: "You", isHost: net.isHost });
   show("game");
   setMsg("#game-msg", "");
+  if (net.isHost) broadcastSync();
+  else net.send("needSync", {});
   loop();
 }
 

@@ -69,6 +69,26 @@ export class Game {
     for (const i of tiles) this.revealedUnion.add(i);
   }
 
+  // Full-state resync (late joiner / reconnect / anti-desync).
+  applySync(s) {
+    if (s.revealed) for (const i of s.revealed) this.revealedUnion.add(i);
+    if (s.collected) for (const id of s.collected) this.collected.add(id);
+    if (s.triggered) for (const t of s.triggered) this.triggered.add(t);
+    if (typeof s.collapse === "number") this.collapse = Math.max(this.collapse, s.collapse);
+    if (s.endsAt) this.endsAt = s.endsAt;
+    if (s.players) {
+      for (const p of s.players) {
+        if (!this.players[p.id]) this.addPlayer(p);
+        else {
+          this.players[p.id].x = p.x;
+          this.players[p.id].y = p.y;
+          this.players[p.id].nickname = p.nickname;
+        }
+      }
+    }
+    this.revealAround();
+  }
+
   setRemotePos(id, x, y) {
     const p = this.players[id];
     if (!p) return;
