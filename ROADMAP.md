@@ -25,11 +25,21 @@ The game must be self-explanatory. No one should have to read docs to start.
 | BC-8 | Late-joiner flow: spawn, reveal patch, "catch up" hint | P1 | done |
 | BC-9 | Anti-desync: server-authoritative seed + state resync | P1 | done |
 
+## Milestone F — Monster Hunt pivot (P0, done)
+Pivot from "map + avoid" to "hunt a beast together". Traps removed (unfun).
+
+| ID | Title | Priority | Status |
+|----|-------|----------|--------|
+| BC-22 | Beast hunt core: HP, roaming AI, attack, win/lose | P0 | done |
+| BC-23 | Hunter classes (Blade/Bow/Hammer) + per-hunter HP + co-op revive | P0 | done |
+| BC-24 | Flare reveal (co-op: reveal beast to team) replacing traps | P0 | done |
+| BC-25 | Pixel-art sprites for hunters, beast, and tiles | P0 | done |
+
 ## Milestone C — "One more run" (P1/P2)
 | ID | Title | Priority | Status |
 |----|-------|----------|--------|
 | BC-10 | Procedural variety: dungeon themes (cave/temple/ice) | P2 | todo |
-| BC-11 | More trap types + counterplay descriptions | P2 | todo |
+| BC-11 | ~~More trap types~~ (traps removed in Monster Hunt pivot) | P2 | cancelled |
 | BC-12 | Daily seed + run summary share card | P2 | done |
 
 ## Milestone E — Co-op core & feel (P0, done)

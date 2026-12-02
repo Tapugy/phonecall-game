@@ -1,5 +1,5 @@
 // Network-first service worker: updates load immediately, offline still works.
-const CACHE = "blind-cartographers-v3";
+const CACHE = "blind-cartographers-v4";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -16,7 +16,8 @@ const PRECACHE = [
   "./src/input.js",
   "./src/game.js",
   "./src/tutorial.js",
-  "./src/audio.js"
+  "./src/audio.js",
+  "./src/sprites.js"
 ];
 
 self.addEventListener("install", (e) => {

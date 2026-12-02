@@ -1,7 +1,7 @@
 import { Net } from "./net.js";
 import { Renderer } from "./render.js";
 import { Input } from "./input.js";
-import { Game } from "./game.js";
+import { Game, CLASSES } from "./game.js";
 import { Tutorial, createTutorialDungeon } from "./tutorial.js";
 import {
   initAudio,
@@ -11,8 +11,11 @@ import {
   stopMusic,
   setIntensity,
   sfxRelic,
-  sfxTrap,
-  sfxExit,
+  sfxAttack,
+  sfxHit,
+  sfxFlare,
+  sfxRoar,
+  sfxDown,
   sfxWin,
   sfxLose,
   speak,
@@ -26,7 +29,6 @@ let raf = null;
 let lastFrame = 0;
 let finished = false;
 let tutorial = null;
-let prevExitOpen = false;
 const TUTORIAL_KEY = "bc_tutorial_done";
 
 const isAuth = () => net.mode === "solo" || net.isHost;
@@ -41,17 +43,14 @@ window.addEventListener("resize", () => renderer.resize());
 document.getElementById("btn-practice").addEventListener("click", () => {
   initAudio();
   setMsg("#home-msg", "");
-  startRun("practice:" + Date.now(), 3);
+  startRun("practice:" + Date.now());
 });
-
 document.getElementById("btn-howto").addEventListener("click", startTutorial);
-
 document.getElementById("btn-daily").addEventListener("click", () => {
   initAudio();
   setMsg("#home-msg", "");
-  startRun("daily:" + new Date().toISOString().slice(0, 10), 3);
+  startRun("daily:" + new Date().toISOString().slice(0, 10));
 });
-
 document.getElementById("btn-copy-seed").addEventListener("click", async () => {
   const seed = (document.getElementById("summary-seed").textContent || "").replace(/^Seed:\s*/, "");
   try {
@@ -59,7 +58,6 @@ document.getElementById("btn-copy-seed").addEventListener("click", async () => {
     document.getElementById("btn-copy-seed").textContent = "Copied!";
   } catch {}
 });
-
 document.getElementById("btn-skip-tutorial").addEventListener("click", () => completeTutorial(true));
 
 document.getElementById("btn-create").addEventListener("click", async () => {
@@ -70,7 +68,6 @@ document.getElementById("btn-create").addEventListener("click", async () => {
   show("lobby");
   refreshLobby();
 });
-
 document.getElementById("btn-join").addEventListener("click", async () => {
   const nick = document.getElementById("nickname").value.trim() || "Player";
   const code = document.getElementById("join-code").value.trim();
@@ -81,20 +78,18 @@ document.getElementById("btn-join").addEventListener("click", async () => {
   show("lobby");
   refreshLobby();
 });
-
 document.getElementById("btn-leave-lobby").addEventListener("click", leaveAll);
 
 function refreshLobby() {
   const host = net.isHost || net.mode === "solo";
   const startBtn = document.getElementById("btn-start");
   startBtn.disabled = !host;
-  startBtn.textContent = host ? "Start Run" : "Waiting for host…";
+  startBtn.textContent = host ? "Start Hunt" : "Waiting for host…";
   document.getElementById("lobby-hint").textContent = host
-    ? "Share this code. When everyone's in, tap Start Run."
-    : "You're in! The host will start the run.";
+    ? "Share this code. When everyone's in, tap Start Hunt."
+    : "You're in! The host will start the hunt.";
   document.getElementById("btn-copy").textContent = "Copy code";
 }
-
 document.getElementById("btn-copy").addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(net.code);
@@ -104,26 +99,24 @@ document.getElementById("btn-copy").addEventListener("click", async () => {
   }
 });
 
-// ---------- Lobby ----------
+// ---------- Lobby / Summary ----------
 document.getElementById("btn-start").addEventListener("click", () => {
   if (!net.isHost && net.mode === "realtime") return;
   initAudio();
   const seed = net.code + ":" + Date.now();
-  net.send("start", { seed, relicCount: 4 });
-  startRun(seed, 4);
+  net.send("start", { seed });
+  startRun(seed);
 });
-
-// ---------- Summary ----------
 document.getElementById("btn-newdungeon").addEventListener("click", () => {
   if (!net.isHost && net.mode === "realtime") return;
   initAudio();
   const seed = net.code + ":" + Date.now();
-  net.send("start", { seed, relicCount: 4 });
-  startRun(seed, 4);
+  net.send("start", { seed });
+  startRun(seed);
 });
 document.getElementById("btn-leave-summary").addEventListener("click", leaveAll);
 
-// ---------- Networking events ----------
+// ---------- Networking ----------
 net.on("roster", (roster) => {
   if (game) {
     for (const p of roster) if (!game.players[p.id]) game.addPlayer(p);
@@ -134,7 +127,6 @@ net.on("roster", (roster) => {
   renderRoster(roster, net.id);
   if (!game) refreshLobby();
 });
-
 net.on("sync", (s) => game && game.applySync(s));
 net.on("needSync", () => {
   if (net.isHost) broadcastSync();
@@ -144,44 +136,57 @@ function broadcastSync() {
   if (!game || !net.isHost) return;
   net.send("sync", {
     revealed: [...game.revealedUnion],
-    collected: [...game.collected],
-    triggered: [...game.triggered],
-    hp: game.hp,
     endsAt: game.endsAt,
-    stalker: game.stalker,
+    revealUntil: game.revealUntil,
+    monster: game.monster,
     players: Object.values(game.players).map((p) => ({
       id: p.id,
       nickname: p.nickname,
       x: p.x,
       y: p.y,
       isHost: p.isHost,
+      hp: p.hp,
+      downed: p.downed,
     })),
   });
 }
 
-net.on("start", ({ seed, relicCount }) => startRun(seed, relicCount || 4));
+net.on("start", ({ seed }) => startRun(seed));
 net.on("pos", ({ id, x, y }) => game && game.setRemotePos(id, x, y));
 net.on("reveal", ({ tiles }) => game && game.applyRemoteReveal(tiles));
-net.on("relic", ({ id }) => {
+net.on("monster", ({ x, y }) => game && game.setMonster(x, y));
+net.on("monsterHit", ({ dmg, x, y }) => {
+  if (!game || isAuth()) return;
+  game.applyMonsterHit(dmg, x, y);
+  sfxHit();
+  renderer.addShake(6);
+  renderer.burst(x, y, "#ff2d55", 12);
+});
+net.on("hunterHit", ({ id, hp, downed }) => {
+  if (!game || isAuth()) return;
+  const p = game.players[id];
+  if (p) {
+    p.hp = hp;
+    p.downed = downed;
+  }
+  if (downed) sfxDown();
+  else sfxHit();
+  renderer.addShake(10);
+});
+net.on("flare", ({ until }) => {
   if (!game) return;
-  game.collected.add(id);
-  handleRelic(id);
+  game.revealUntil = until;
+  sfxFlare();
 });
-net.on("trap", ({ tile }) => {
-  if (game) game.triggered.add(tile);
+net.on("revive", ({ id }) => {
+  if (!game) return;
+  const p = game.players[id];
+  if (p) {
+    p.downed = false;
+    p.hp = 1;
+  }
+  speak("Revived");
 });
-net.on("damage", ({ hp }) => {
-  if (!game || isAuth()) return;
-  game.hp = hp;
-  renderer.addShake(8);
-  if (hp <= 0) game.end("collapse");
-});
-net.on("catch", ({ id }) => {
-  if (!game || isAuth()) return;
-  game.applyCatch(id);
-  renderer.addShake(16);
-});
-net.on("stalker", ({ x, y }) => game && game.setStalker(x, y));
 net.on("ping", ({ id, x, y }) => game && game.addPing(id, x, y));
 net.on("end", ({ reason, stats, seed }) => {
   if (reason && stats) {
@@ -196,20 +201,21 @@ function startTutorial() {
   if (raf) cancelAnimationFrame(raf);
   finished = false;
   tutorial = new Tutorial();
-  game = new Game({ seed: "tutorial", relicCount: 1, localId: net.id, emit: (t, p) => localSfx(t, p) });
+  game = new Game({ seed: "tutorial", localId: net.id, emit: (t, p) => localSfx(t, p) });
   game.dungeon = createTutorialDungeon();
-  game.relicTotal = game.dungeon.relics.length;
-  game.endsAt = Date.now() + 10 * 60 * 1000;
-  game.isTutorial = true;
   game.addPlayer({ id: net.id, nickname: "You", isHost: true });
-  game.initStalker();
+  game.initMonster();
+  game.monster.x = game.dungeon.spawn.x + 3;
+  game.monster.y = game.dungeon.spawn.y;
+  game.monster.maxHp = 9;
+  game.monster.hp = 9;
+  game.isTutorial = true;
   document.getElementById("btn-skip-tutorial").style.display = "block";
   show("game");
   setMsg("#game-msg", "");
   lastFrame = performance.now();
   loop();
 }
-
 function completeTutorial(skipped) {
   try {
     localStorage.setItem(TUTORIAL_KEY, "1");
@@ -222,61 +228,54 @@ function completeTutorial(skipped) {
   setObjective("");
   document.getElementById("btn-skip-tutorial").style.display = "none";
   show("home");
-  setMsg("#home-msg", skipped ? "Tutorial skipped. Pick Practice or Create a room." : "You're ready! Pick Practice or Create a room.");
+  setMsg("#home-msg", skipped ? "Hunt skipped. Pick Practice or Create a room." : "You're ready! Pick Practice or Create a room.");
 }
 
-// ---------- Game lifecycle ----------
-function handleRelic(id) {
-  const r = game && game.dungeon.relics.find((x) => x.id === id);
-  sfxRelic();
-  speak("Relic found");
-  if (r) renderer.burst(r.x, r.y, r.sealed ? "#b28dff" : "#ffd166", 16);
-}
-
+// ---------- Lifecycle ----------
 function localSfx(t, p) {
-  if (t === "relic") {
-    handleRelic(p.id);
-  } else if (t === "trap") {
-    sfxTrap();
-    renderer.addShake(8);
-    speak("Trap");
-  } else if (t === "damage") {
+  if (t === "monsterHit") {
+    sfxHit();
     renderer.addShake(6);
-  } else if (t === "catch") {
-    renderer.addShake(16);
-    speak("Caught");
+    renderer.burst(p.x, p.y, "#ff2d55", 12);
+  } else if (t === "hunterHit") {
+    if (p.downed) sfxDown();
+    else sfxHit();
+    renderer.addShake(10);
+  } else if (t === "flare") {
+    sfxFlare();
+  } else if (t === "revive") {
+    speak("Revived");
   } else if (t === "end") {
     if (p.reason === "win") {
       sfxWin();
-      speak("You escaped");
+      speak("Beast slain");
     } else {
       sfxLose();
-      speak("Run over");
+      speak("Hunt failed");
     }
   }
 }
 
-function startRun(seed, relicCount) {
+function startRun(seed) {
   if (raf) cancelAnimationFrame(raf);
   finished = false;
   tutorial = null;
   document.getElementById("btn-skip-tutorial").style.display = "none";
   game = new Game({
     seed,
-    relicCount,
     localId: net.id,
     emit: (t, p) => {
       net.send(t, p);
       localSfx(t, p);
     },
   });
-  game.initStalker();
-  prevExitOpen = false;
+  game.initMonster();
   renderer.particles = [];
   for (const p of net.roster) game.addPlayer(p);
   if (!game.players[net.id]) game.addPlayer({ id: net.id, nickname: "You", isHost: net.isHost });
   initAudio();
   startMusic();
+  sfxRoar();
   show("game");
   setMsg("#game-msg", "");
   if (net.isHost) broadcastSync();
@@ -314,12 +313,12 @@ function loop() {
       revealedUnion: game.revealedUnion,
       players: game.players,
       pings: game.pings,
-      stalker: game.stalker,
-      stalkerVisible: game.canSeeStalker(game.me()),
-      collected: game.collected,
+      monster: game.monster,
+      monsterVisible: game.canSeeMonster(game.me()),
+      revealUntil: game.revealUntil,
     });
-    setHud({ relics: game.collected.size, relicTotal: game.relicTotal, hp: game.hp, remainingMs: game.remainingMs() });
-    setIntensity(0.2);
+    setHud({ hp: game.me().hp, maxHp: game.me().maxHp, monster: game.monster, remainingMs: game.remainingMs() });
+    setIntensity(0.3);
     if (done || game.status === "ended") {
       completeTutorial(false);
       return;
@@ -341,29 +340,25 @@ function loop() {
     revealedUnion: game.revealedUnion,
     players: game.players,
     pings: game.pings,
-    stalker: game.stalker,
-    stalkerVisible: game.canSeeStalker(game.me()),
-    collected: game.collected,
+    monster: game.monster,
+    monsterVisible: game.canSeeMonster(game.me()),
+    revealUntil: game.revealUntil,
   });
-  setHud({ relics: game.collected.size, relicTotal: game.relicTotal, hp: game.hp, remainingMs: game.remainingMs() });
+  setHud({ hp: game.me().hp, maxHp: game.me().maxHp, monster: game.monster, remainingMs: game.remainingMs() });
   setObjective(objectiveText(game));
-  const open = game.exitUnlocked();
-  if (open && !prevExitOpen) {
-    sfxExit();
-    speak("Exit open");
-  }
-  prevExitOpen = open;
-  setIntensity(game.stalkerProximity());
+  const prox = game.monster ? Math.max(0, 1 - Math.max(Math.abs(game.me().x - game.monster.x), Math.abs(game.me().y - game.monster.y)) / 10) : 0;
+  setIntensity(prox);
   raf = requestAnimationFrame(loop);
 }
 
 function objectiveText(g) {
-  if (g.relicTotal > 0 && g.collected.size >= g.relicTotal)
-    return "Exit is open! Find the green tile and step on it.";
-  if (g.hp <= 2) return "Team HP is low! Avoid traps and the Stalker — stick together.";
-  if (g.collected.size === 0)
-    return "Find the relics. You can only see nearby tiles — say what you see!";
-  return `${g.collected.size}/${g.relicTotal} relics found. Where are the others?`;
+  const me = g.me();
+  if (me.downed) return "You're DOWN — a teammate must stand next to you to revive!";
+  const downed = Object.values(g.players).find((p) => p.downed);
+  if (downed) return `${downed.nickname} is DOWN — get close to revive them!`;
+  if (g.monster && g.monster.hp <= 0) return "Beast slain!";
+  if (g.revealUntil > Date.now()) return "Beast revealed! Attack it now!";
+  return "Hunt the beast: FLARE to reveal it, then ATTACK. Stay together.";
 }
 
 // ---------- Input ----------
@@ -374,16 +369,21 @@ new Input(renderer, {
     const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir];
     if (d) game.moveBy(d[0], d[1]);
   },
+  onAttack: () => {
+    if (!game) return;
+    sfxAttack();
+    game.attack();
+  },
+  onFlare: () => game && game.flare(),
 });
 
-document.getElementById("btn-ping").addEventListener("click", () => {
+document.getElementById("btn-attack").addEventListener("click", () => {
   if (!game) return;
-  const me = game.me();
-  game.addPing(net.id, me.x, me.y);
-  net.send("ping", { id: net.id, x: me.x, y: me.y });
+  sfxAttack();
+  game.attack();
 });
+document.getElementById("btn-flare").addEventListener("click", () => game && game.flare());
 document.getElementById("btn-exit-game").addEventListener("click", leaveAll);
-document.getElementById("btn-help-game").addEventListener("click", startTutorial);
 document.getElementById("btn-sound").addEventListener("click", () => {
   initAudio();
   setEnabled(!isEnabled());
@@ -404,8 +404,6 @@ function leaveAll() {
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
 }
-
-// First gesture unlocks audio (browsers block audio before interaction).
 function unlockAudio() {
   initAudio();
   if (game) startMusic();
@@ -413,7 +411,6 @@ function unlockAudio() {
 window.addEventListener("pointerdown", unlockAudio, { once: true });
 window.addEventListener("keydown", unlockAudio, { once: true });
 
-// First launch: auto-run the interactive tutorial once.
 window.addEventListener("load", () => {
   let done = false;
   try {
@@ -422,7 +419,6 @@ window.addEventListener("load", () => {
   if (!done) startTutorial();
 });
 
-// PWA install prompt.
 let deferredPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
@@ -436,8 +432,6 @@ document.getElementById("btn-install").addEventListener("click", async () => {
   deferredPrompt = null;
   document.getElementById("btn-install").style.display = "none";
 });
-
-// Update toast: a new service worker is waiting.
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     setMsg("#home-msg", "Update ready — refresh to get the latest.");

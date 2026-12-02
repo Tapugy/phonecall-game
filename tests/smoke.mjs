@@ -92,14 +92,9 @@ ok("different seeds differ", Buffer.compare(Buffer.from(a.tiles), Buffer.from(b.
 {
   const t = createTutorialDungeon();
   ok("tutorial spawn is floor", t.tiles[idx(t.spawn.x, t.spawn.y, t.w)] === TILE.FLOOR);
-  ok("tutorial exit is EXIT", t.tiles[idx(t.exit.x, t.exit.y, t.w)] === TILE.EXIT);
-  ok("tutorial has 1 relic", t.relics.length === 1);
-  const seen = reachable(t);
-  ok("tutorial exit reachable", seen[idx(t.exit.x, t.exit.y, t.w)] === 1);
-  ok(
-    "tutorial relic reachable",
-    seen[idx(t.relics[0].x, t.relics[0].y, t.w)] === 1
-  );
+  const rev = computeReveal(t, t.spawn.x, t.spawn.y, 3);
+  ok("tutorial reveal non-empty", rev.length > 0);
+  ok("tutorial has no traps", t.traps.size === 0);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

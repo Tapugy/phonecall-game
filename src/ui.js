@@ -33,21 +33,20 @@ export function setObjective(text) {
   if (el && el.textContent !== text) el.textContent = text || "";
 }
 
-export function setHud({ relics, relicTotal, hp, remainingMs }) {
-  $("#hud-relics").textContent = `Relics ${relics}/${relicTotal}`;
-  $("#hud-collapse").textContent = `Team HP ${hp}`;
+export function setHud({ hp, maxHp, monster, remainingMs }) {
+  $("#hud-relics").textContent = `HP ${hp}/${maxHp}`;
+  $("#hud-collapse").textContent = monster ? `Beast ${Math.max(0, monster.hp)}/${monster.maxHp}` : "";
   const s = Math.ceil(remainingMs / 1000);
   $("#hud-timer").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
 export function showSummary(stats, reason, seed) {
-  const titles = { win: "You Escaped!", collapse: "The Dungeon Collapsed", timeout: "Time's Up" };
-  $("#summary-title").textContent = titles[reason] || "Run Complete";
+  const titles = { win: "Beast Slain!", lose: "The Hunt Failed", timeout: "Time's Up" };
+  $("#summary-title").textContent = titles[reason] || "Hunt Complete";
   const box = $("#summary-stats");
   box.innerHTML = `
     <div><span>Mapped</span><b>${stats.mapped}%</b></div>
-    <div><span>Relics</span><b>${stats.relics}/${stats.relicTotal}</b></div>
-    <div><span>Team HP left</span><b>${stats.hp}</b></div>
+    <div><span>Beast HP left</span><b>${stats.monsterHp}/${stats.monsterMax}</b></div>
     <div><span>Time</span><b>${Math.round(stats.ms / 1000)}s</b></div>`;
   const seedEl = $("#summary-seed");
   if (seedEl) seedEl.textContent = seed ? `Seed: ${seed}` : "";

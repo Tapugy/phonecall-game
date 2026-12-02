@@ -53,6 +53,23 @@ export function sfxWin() {
 export function sfxLose() {
   [400, 300, 200].forEach((f, i) => setTimeout(() => tone(f, 0.25, "sawtooth", 0.1), i * 160));
 }
+export function sfxAttack() {
+  tone(300, 0.08, "square", 0.06);
+}
+export function sfxHit() {
+  tone(90, 0.18, "sawtooth", 0.14);
+}
+export function sfxFlare() {
+  tone(500, 0.4, "sine", 0.08);
+  setTimeout(() => tone(900, 0.3, "sine", 0.06), 120);
+}
+export function sfxRoar() {
+  tone(70, 0.5, "sawtooth", 0.16);
+  setTimeout(() => tone(55, 0.5, "sawtooth", 0.14), 180);
+}
+export function sfxDown() {
+  [300, 200, 120].forEach((f, i) => setTimeout(() => tone(f, 0.3, "square", 0.1), i * 150));
+}
 
 // ---- Procedural ambient music ----
 export function startMusic() {

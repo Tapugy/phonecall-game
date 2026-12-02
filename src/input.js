@@ -50,6 +50,16 @@ export class Input {
       D: "right",
     };
     window.addEventListener("keydown", (e) => {
+      if (e.key === " " || e.key === "Spacebar") {
+        e.preventDefault();
+        this.h.onAttack && this.h.onAttack();
+        return;
+      }
+      if (e.key === "f" || e.key === "F") {
+        e.preventDefault();
+        this.h.onFlare && this.h.onFlare();
+        return;
+      }
       const dir = map[e.key];
       if (!dir) return;
       e.preventDefault();

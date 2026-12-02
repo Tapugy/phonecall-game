@@ -1,9 +1,10 @@
-// Canvas renderer: atmospheric fog-of-war main view + shared minimap.
+// Canvas renderer: atmospheric fog-of-war + pixel-art hunters and beast.
 import { TILE, idx } from "./dungeon.js";
+import { HUNTER, HUNTER_PALETTE, MONSTER, MONSTER_PALETTE, drawSprite } from "./sprites.js";
 
 const COLORS = {
-  [TILE.WALL]: "#1b2340",
-  [TILE.FLOOR]: "#2a3560",
+  [TILE.WALL]: "#20264a",
+  [TILE.FLOOR]: "#2f3a63",
   [TILE.WATER]: "#16305e",
   [TILE.EXIT]: "#7CFFB2",
 };
@@ -29,7 +30,7 @@ export class Renderer {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.viewW = window.innerWidth;
     this.viewH = window.innerHeight;
-    this.tile = Math.max(20, Math.floor(Math.min(this.viewW, this.viewH) / 11));
+    this.tile = Math.max(22, Math.floor(Math.min(this.viewW, this.viewH) / 10));
   }
 
   worldToScreen(x, y) {
@@ -38,31 +39,38 @@ export class Renderer {
   screenToTile(px, py) {
     return { x: Math.floor(px / this.tile) + this.camX, y: Math.floor(py / this.tile) + this.camY };
   }
-
   addShake(v) {
-    this.shake = Math.min(18, this.shake + v);
+    this.shake = Math.min(20, this.shake + v);
   }
-  burst(x, y, color, count = 14) {
+  burst(x, y, color, count = 16) {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
-      const s = 0.6 + Math.random() * 1.8;
+      const s = 0.6 + Math.random() * 2;
       this.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, color });
     }
   }
+  updateParticles(dt) {
+    for (const p of this.particles) {
+      p.x += p.vx * dt * 8;
+      p.y += p.vy * dt * 8;
+      p.life -= dt * 1.6;
+    }
+    this.particles = this.particles.filter((p) => p.life > 0);
+  }
 
   draw(state) {
-    const { dungeon, me, revealedLocal, revealedUnion, players, pings, stalker, stalkerVisible } = state;
+    const { dungeon, me, revealedLocal, revealedUnion, players, pings, monster, monsterVisible, revealUntil } = state;
     const ctx = this.ctx;
     const { w, h, tiles } = dungeon;
     this.t += 0.016;
+    const T = this.tile;
 
-    this.camX = me.x - Math.floor(this.viewW / this.tile / 2);
-    this.camY = me.y - Math.floor(this.viewH / this.tile / 2);
+    this.camX = me.x - Math.floor(this.viewW / T / 2);
+    this.camY = me.y - Math.floor(this.viewH / T / 2);
 
-    // Background.
     const bg = ctx.createLinearGradient(0, 0, 0, this.viewH);
-    bg.addColorStop(0, "#070b16");
-    bg.addColorStop(1, "#04060c");
+    bg.addColorStop(0, "#0a0f1e");
+    bg.addColorStop(1, "#05070f");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, this.viewW, this.viewH);
 
@@ -74,9 +82,8 @@ export class Renderer {
 
     const x0 = Math.max(0, this.camX);
     const y0 = Math.max(0, this.camY);
-    const x1 = Math.min(w, this.camX + Math.ceil(this.viewW / this.tile) + 1);
-    const y1 = Math.min(h, this.camY + Math.ceil(this.viewH / this.tile) + 1);
-    const T = this.tile;
+    const x1 = Math.min(w, this.camX + Math.ceil(this.viewW / T) + 1);
+    const y1 = Math.min(h, this.camY + Math.ceil(this.viewH / T) + 1);
 
     for (let y = y0; y < y1; y++) {
       for (let x = x0; x < x1; x++) {
@@ -86,129 +93,79 @@ export class Renderer {
         if (!isLocal && !isUnion) continue;
         const { sx, sy } = this.worldToScreen(x, y);
         const t = tiles[i];
-        ctx.globalAlpha = isLocal ? 1 : 0.22;
+        ctx.globalAlpha = isLocal ? 1 : 0.2;
         ctx.fillStyle = COLORS[t] || COLORS[TILE.WALL];
         ctx.fillRect(sx, sy, T, T);
-        // Texture.
-        if ((x * 13 + y * 7) % 3 === 0) {
-          ctx.fillStyle = "rgba(255,255,255,.03)";
-          ctx.fillRect(sx, sy, T, T);
-        }
-        if (t === TILE.WALL) {
-          ctx.fillStyle = "rgba(0,0,0,.28)";
-          ctx.fillRect(sx, sy, T, 3);
-        }
-        if (t === TILE.WATER) {
-          ctx.fillStyle = "rgba(120,200,255,.08)";
-          ctx.fillRect(sx, sy + (Math.sin(this.t * 2 + x) * 2 + 2), T, 2);
+
+        if (t === TILE.FLOOR) {
+          // stone speckle
+          if ((x * 7 + y * 13) % 4 === 0) {
+            ctx.fillStyle = "rgba(255,255,255,.05)";
+            ctx.fillRect(sx + (x % T), sy + (y % T), 3, 3);
+          }
+          ctx.strokeStyle = "rgba(0,0,0,.18)";
+          ctx.strokeRect(sx + 0.5, sy + 0.5, T - 1, T - 1);
+        } else if (t === TILE.WALL) {
+          // brick rows
+          ctx.fillStyle = "rgba(0,0,0,.25)";
+          ctx.fillRect(sx, sy + T / 2, T, 2);
+          ctx.fillRect(sx + (y % 2 ? T / 3 : T / 2), sy, 2, T / 2);
+          ctx.fillRect(sx + (y % 2 ? T / 2 : T / 3), sy + T / 2, 2, T / 2);
+        } else if (t === TILE.WATER) {
+          ctx.fillStyle = "rgba(120,200,255,.1)";
+          ctx.fillRect(sx, sy + (Math.sin(this.t * 2 + x) * 2 + T / 2), T, 2);
+        } else if (t === TILE.EXIT) {
+          ctx.fillStyle = "#7CFFB2";
+          ctx.fillRect(sx + 2, sy + 2, T - 4, T - 4);
         }
         ctx.globalAlpha = 1;
       }
     }
 
-    // Exit glow.
-    {
-      const i = idx(dungeon.exit.x, dungeon.exit.y, w);
-      if (revealedUnion.has(i)) {
-        const { sx, sy } = this.worldToScreen(dungeon.exit.x, dungeon.exit.y);
-        const pulse = 0.5 + 0.5 * Math.sin(this.t * 3);
-        ctx.save();
-        ctx.shadowColor = "#7CFFB2";
-        ctx.shadowBlur = 20 + pulse * 20;
-        ctx.fillStyle = "#7CFFB2";
-        ctx.fillRect(sx + 3, sy + 3, T - 6, T - 6);
-        ctx.restore();
-        ctx.strokeStyle = "rgba(124,255,178,.5)";
-        ctx.strokeRect(sx + 1, sy + 1, T - 2, T - 2);
-      }
-    }
-
-    // Relics.
-    for (const r of dungeon.relics) {
-      const i = idx(r.x, r.y, w);
-      if (!revealedUnion.has(i) || state.collected?.has(r.id)) continue;
-      const { sx, sy } = this.worldToScreen(r.x, r.y);
-      const cx = sx + T / 2;
-      const cy = sy + T / 2;
-      const pulse = 0.5 + 0.5 * Math.sin(this.t * 4 + r.id);
-      ctx.save();
-      ctx.shadowColor = r.sealed ? "#b28dff" : "#ffd166";
-      ctx.shadowBlur = 14 + pulse * 12;
-      ctx.fillStyle = r.sealed ? "#b28dff" : "#ffd166";
+    // Flare marker.
+    if (monster && Date.now() < revealUntil) {
+      const { sx, sy } = this.worldToScreen(monster.x, monster.y);
+      const p = 0.5 + 0.5 * Math.sin(this.t * 6);
+      ctx.strokeStyle = `rgba(255,210,63,${0.4 + p * 0.4})`;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(cx, cy, T * 0.26, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-      if (r.sealed) {
-        ctx.strokeStyle = "rgba(178,141,255,.8)";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(cx, cy, T * (0.4 + pulse * 0.06), 0, Math.PI * 2);
-        ctx.stroke();
-      }
+      ctx.arc(sx + T / 2, sy + T / 2, T * (1.1 + p * 0.2), 0, Math.PI * 2);
+      ctx.stroke();
     }
 
-    // Other players.
-    for (const p of Object.values(players)) {
-      if (p.id === me.id) continue;
-      const { sx, sy } = this.worldToScreen(p.x, p.y);
-      ctx.globalAlpha = p.parked ? 0.3 : 1;
-      ctx.save();
-      ctx.shadowColor = p.color || "#5ad1ff";
-      ctx.shadowBlur = 12;
-      ctx.fillStyle = p.color || "#5ad1ff";
-      ctx.beginPath();
-      ctx.arc(sx + T / 2, sy + T / 2, T * 0.3, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = "#04121c";
-      ctx.font = `bold ${Math.floor(T * 0.4)}px system-ui`;
-      ctx.textAlign = "center";
-      ctx.fillText((p.nickname || "?")[0].toUpperCase(), sx + T / 2, sy + T * 0.62);
-    }
-
-    // Stalker (only if the local player can see it).
-    if (stalker && stalkerVisible) {
-      const { sx, sy } = this.worldToScreen(stalker.x, stalker.y);
-      const cx = sx + T / 2;
-      const cy = sy + T / 2;
-      const pulse = 0.5 + 0.5 * Math.sin(this.t * 8);
+    // Monster.
+    if (monster && monsterVisible) {
+      const { sx, sy } = this.worldToScreen(monster.x, monster.y);
+      const size = T * 1.7;
       ctx.save();
       ctx.shadowColor = "#ff2d55";
-      ctx.shadowBlur = 25 + pulse * 25;
-      ctx.fillStyle = "#ff2d55";
-      ctx.beginPath();
-      for (let k = 0; k < 10; k++) {
-        const ang = (k / 10) * Math.PI * 2;
-        const rad = T * (k % 2 ? 0.22 : 0.42) * (1 + pulse * 0.15);
-        const px = cx + Math.cos(ang) * rad;
-        const py = cy + Math.sin(ang) * rad;
-        k ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = "#1a0008";
-      ctx.beginPath();
-      ctx.arc(cx, cy, T * 0.14, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.shadowBlur = 18;
+      drawSprite(ctx, MONSTER, MONSTER_PALETTE, sx + T / 2 - size / 2, sy + T / 2 - size / 2, size);
       ctx.restore();
+      // HP bar above beast.
+      const bw = T * 1.6;
+      const bx = sx + T / 2 - bw / 2;
+      const by = sy - T * 0.5;
+      ctx.fillStyle = "rgba(0,0,0,.6)";
+      ctx.fillRect(bx, by, bw, 5);
+      ctx.fillStyle = "#ff2d55";
+      ctx.fillRect(bx, by, bw * Math.max(0, monster.hp / monster.maxHp), 5);
     }
 
-    // Me (lantern).
-    {
-      const { sx, sy } = this.worldToScreen(me.x, me.y);
-      ctx.save();
-      ctx.shadowColor = "#7CFFB2";
-      ctx.shadowBlur = 18;
-      ctx.fillStyle = "#7CFFB2";
-      ctx.beginPath();
-      ctx.arc(sx + T / 2, sy + T / 2, T * 0.32, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-      ctx.strokeStyle = "#04121c";
-      ctx.lineWidth = 2;
-      ctx.stroke();
+    // Hunters.
+    for (const p of Object.values(players)) {
+      const { sx, sy } = this.worldToScreen(p.x, p.y);
+      const size = T * 1.1;
+      const pal = { ...HUNTER_PALETTE, a: p.downed ? "#555" : p.color };
+      ctx.globalAlpha = p.downed ? 0.5 : p.parked ? 0.3 : 1;
+      drawSprite(ctx, HUNTER, pal, sx + T / 2 - size / 2, sy + T / 2 - size / 2, size);
+      ctx.globalAlpha = 1;
+      if (p.downed) {
+        ctx.fillStyle = "#ff5d6c";
+        ctx.font = `bold ${Math.floor(T * 0.5)}px system-ui`;
+        ctx.textAlign = "center";
+        ctx.fillText("DOWN", sx + T / 2, sy - 2);
+      }
     }
 
     // Particles.
@@ -235,26 +192,17 @@ export class Renderer {
     // Lantern light + vignette.
     const mx = (me.x - this.camX) * T + T / 2;
     const my = (me.y - this.camY) * T + T / 2;
-    const light = ctx.createRadialGradient(mx, my, T, mx, my, Math.min(this.viewW, this.viewH) * 0.75);
+    const light = ctx.createRadialGradient(mx, my, T, mx, my, Math.min(this.viewW, this.viewH) * 0.8);
     light.addColorStop(0, "rgba(0,0,0,0)");
-    light.addColorStop(0.6, "rgba(0,0,0,0.35)");
-    light.addColorStop(1, "rgba(0,0,0,0.82)");
+    light.addColorStop(0.55, "rgba(0,0,0,0.3)");
+    light.addColorStop(1, "rgba(0,0,0,0.85)");
     ctx.fillStyle = light;
     ctx.fillRect(0, 0, this.viewW, this.viewH);
 
     this.drawMinimap(state);
   }
 
-  updateParticles(dt) {
-    for (const p of this.particles) {
-      p.x += p.vx * dt * 8;
-      p.y += p.vy * dt * 8;
-      p.life -= dt * 1.6;
-    }
-    this.particles = this.particles.filter((p) => p.life > 0);
-  }
-
-  drawMinimap({ dungeon, revealedUnion, players, me, stalker, stalkerVisible, collected }) {
+  drawMinimap({ dungeon, revealedUnion, players, me, monster, monsterVisible }) {
     const { w, h, tiles } = dungeon;
     const scale = 3;
     if (this.mini.width !== w * scale) {
@@ -263,25 +211,19 @@ export class Renderer {
     }
     const m = this.mctx;
     m.clearRect(0, 0, this.mini.width, this.mini.height);
-    for (let y = 0; y < h; y++) {
+    for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         const i = idx(x, y, w);
         if (!revealedUnion.has(i)) continue;
         m.fillStyle = COLORS[tiles[i]] || COLORS[TILE.WALL];
         m.fillRect(x * scale, y * scale, scale, scale);
       }
-    }
-    for (const r of dungeon.relics) {
-      if (collected?.has(r.id)) continue;
-      m.fillStyle = r.sealed ? "#b28dff" : "#ffd166";
-      m.fillRect(r.x * scale, r.y * scale, scale, scale);
-    }
-    if (stalker && stalkerVisible) {
+    if (monster && monsterVisible) {
       m.fillStyle = "#ff2d55";
-      m.fillRect(stalker.x * scale - 1, stalker.y * scale - 1, scale + 2, scale + 2);
+      m.fillRect(monster.x * scale - 1, monster.y * scale - 1, scale + 2, scale + 2);
     }
     for (const p of Object.values(players)) {
-      m.fillStyle = p.id === me.id ? "#7CFFB2" : p.color || "#5ad1ff";
+      m.fillStyle = p.downed ? "#555" : p.id === me.id ? "#7CFFB2" : p.color;
       m.fillRect(p.x * scale - 1, p.y * scale - 1, scale + 2, scale + 2);
     }
   }

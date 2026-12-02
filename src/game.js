@@ -1,64 +1,69 @@
-// Run state machine: generation, movement, reveals, relics, traps, the Stalker,
-// sealed (co-op) relics, team HP, win/lose.
+// Monster Hunt: co-op beast slaying. No traps.
+// Core co-op hook: the beast is only visible when close OR when a teammate
+// fires a Flare. Hunters have classes; downed hunters must be revived.
 import { generateDungeon, computeReveal, idx, TILE } from "./dungeon.js";
 
-export const MAX_HP = 5;
-export const BLIND_RADIUS = 5; // a player cannot see the Stalker within this range
-export const SEAL_RADIUS = 2; // sealed relics need 2 players this close
-const STALKER_MOVE_MS = 950;
+export const SIGHT = 4; // beast visible within this range
+export const FLARE_MS = 5000;
+const MOVE_MS = 850;
 const RUN_MS = 8 * 60 * 1000;
-const PALETTE = ["#5ad1ff", "#ffd166", "#ff8fab", "#b28dff", "#7CFFB2", "#ff9f5a", "#6ee7ff", "#f472b6"];
+
+export const CLASSES = [
+  { id: "blade", name: "Blade", range: 1, dmg: 3, cd: 420, color: "#5ad1ff" },
+  { id: "bow", name: "Bow", range: 3, dmg: 1, cd: 300, color: "#7CFFB2" },
+  { id: "hammer", name: "Hammer", range: 1, dmg: 5, cd: 780, color: "#ffd166" },
+];
 
 export class Game {
-  constructor({ seed, relicCount, localId, emit }) {
-    this.dungeon = generateDungeon(seed, relicCount);
-    // Mark some relics as sealed (co-op): every other one.
-    this.dungeon.relics.forEach((r, i) => (r.sealed = i % 2 === 1));
+  constructor({ seed, localId, emit }) {
+    this.dungeon = generateDungeon(seed, 0);
     this.localId = localId;
     this.emit = emit || (() => {});
     this.players = {};
     this.revealedLocal = new Set();
     this.revealedUnion = new Set();
-    this.collected = new Set();
-    this.triggered = new Set();
     this.pings = [];
-    this.hp = MAX_HP;
     this.status = "running";
     this.startedAt = Date.now();
     this.endsAt = this.startedAt + RUN_MS;
-    this.relicTotal = this.dungeon.relics.length;
-    this.stalker = null;
-    this._nextStalker = 0;
+    this.revealUntil = 0;
+    this.monster = null;
+    this._nextMove = 0;
   }
 
-  initStalker() {
-    // Spawn the Stalker on the floor tile farthest from the exit.
+  initMonster() {
     const { w, h, tiles } = this.dungeon;
     let best = { x: 1, y: 1 };
     let bd = -1;
     for (let y = 1; y < h - 1; y++)
       for (let x = 1; x < w - 1; x++) {
         if (tiles[idx(x, y, w)] !== TILE.FLOOR) continue;
-        const d = (x - this.dungeon.exit.x) ** 2 + (y - this.dungeon.exit.y) ** 2;
+        const d = (x - this.dungeon.spawn.x) ** 2 + (y - this.dungeon.spawn.y) ** 2;
         if (d > bd) {
           bd = d;
           best = { x, y };
         }
       }
-    this.stalker = { x: best.x, y: best.y };
+    const maxHp = 24 + Object.keys(this.players).length * 6;
+    this.monster = { x: best.x, y: best.y, hp: maxHp, maxHp };
   }
 
   addPlayer({ id, nickname, isHost }) {
-    const color = PALETTE[Object.keys(this.players).length % PALETTE.length];
+    const idx = Object.keys(this.players).length;
+    const cls = CLASSES[idx % CLASSES.length];
     const spawn = this.dungeon.spawn;
     this.players[id] = {
       id,
-      nickname: nickname || "Player",
+      nickname: nickname || "Hunter",
       isHost: !!isHost,
       x: spawn.x,
       y: spawn.y,
-      color,
-      parked: false,
+      color: cls.color,
+      cls: cls.id,
+      hp: 3,
+      maxHp: 3,
+      downed: false,
+      atkCd: 0,
     };
     if (id === this.localId) this.revealAround();
   }
@@ -66,26 +71,17 @@ export class Game {
   removePlayer(id) {
     if (this.players[id]) this.players[id].parked = true;
   }
-
   me() {
     return this.players[this.localId];
   }
-
-  exitUnlocked() {
-    return this.collected.size >= this.relicTotal && this.relicTotal > 0;
+  cls() {
+    return CLASSES.find((c) => c.id === this.me()?.cls) || CLASSES[0];
   }
 
-  canSeeStalker(p) {
-    if (!this.stalker || !p) return false;
-    const d = Math.max(Math.abs(p.x - this.stalker.x), Math.abs(p.y - this.stalker.y));
-    return d > BLIND_RADIUS;
-  }
-
-  stalkerProximity() {
-    const me = this.me();
-    if (!this.stalker || !me) return 0;
-    const d = Math.max(Math.abs(me.x - this.stalker.x), Math.abs(me.y - this.stalker.y));
-    return Math.max(0, Math.min(1, 1 - d / 12));
+  canSeeMonster(p) {
+    if (!this.monster || !p) return false;
+    const d = Math.max(Math.abs(p.x - this.monster.x), Math.abs(p.y - this.monster.y));
+    return d <= SIGHT || Date.now() < this.revealUntil;
   }
 
   revealAround() {
@@ -102,26 +98,25 @@ export class Game {
     }
     if (fresh.length) this.emit("reveal", { tiles: fresh });
   }
-
   applyRemoteReveal(tiles) {
     for (const i of tiles) this.revealedUnion.add(i);
   }
 
   applySync(s) {
     if (s.revealed) for (const i of s.revealed) this.revealedUnion.add(i);
-    if (s.collected) for (const id of s.collected) this.collected.add(id);
-    if (s.triggered) for (const t of s.triggered) this.triggered.add(t);
-    if (typeof s.hp === "number") this.hp = Math.min(this.hp, s.hp);
     if (s.endsAt) this.endsAt = s.endsAt;
-    if (s.stalker) this.stalker = { x: s.stalker.x, y: s.stalker.y };
+    if (typeof s.revealUntil === "number") this.revealUntil = s.revealUntil;
+    if (s.monster) this.monster = { ...this.monster, x: s.monster.x, y: s.monster.y, hp: s.monster.hp, maxHp: s.monster.maxHp };
     if (s.players) {
       for (const p of s.players) {
         if (!this.players[p.id]) this.addPlayer(p);
-        else {
-          this.players[p.id].x = p.x;
-          this.players[p.id].y = p.y;
-          this.players[p.id].nickname = p.nickname;
-        }
+        else Object.assign(this.players[p.id], {
+          x: p.x,
+          y: p.y,
+          nickname: p.nickname,
+          hp: p.hp,
+          downed: p.downed,
+        });
       }
     }
     this.revealAround();
@@ -134,14 +129,12 @@ export class Game {
     p.y = y;
     p.parked = false;
   }
-
-  setStalker(x, y) {
-    if (this.stalker) {
-      this.stalker.x = x;
-      this.stalker.y = y;
+  setMonster(x, y) {
+    if (this.monster) {
+      this.monster.x = x;
+      this.monster.y = y;
     }
   }
-
   addPing(id, x, y) {
     this.pings.push({ id, x, y, t: Date.now() });
   }
@@ -156,7 +149,7 @@ export class Game {
   moveBy(dx, dy) {
     if (this.status !== "running") return;
     const me = this.me();
-    if (!me) return;
+    if (!me || me.downed) return;
     const nx = me.x + dx;
     const ny = me.y + dy;
     if (!this.canWalk(nx, ny)) return;
@@ -164,7 +157,6 @@ export class Game {
     me.y = ny;
     this.afterMove();
   }
-
   stepToward(tx, ty) {
     if (this.status !== "running") return;
     const me = this.me();
@@ -178,117 +170,114 @@ export class Game {
 
   afterMove() {
     const me = this.me();
-    const i = idx(me.x, me.y, this.dungeon.w);
     this.revealAround();
     this.emit("pos", { id: this.localId, x: me.x, y: me.y });
+    // Auto-revive adjacent downed teammate.
+    this.tryRevive(me);
+  }
 
-    // Unsealed relic pickup (walk onto it).
-    for (const r of this.dungeon.relics) {
-      if (!r.sealed && r.x === me.x && r.y === me.y && !this.collected.has(r.id)) {
-        this.collected.add(r.id);
-        this.emit("relic", { id: r.id });
+  tryRevive(me) {
+    for (const p of Object.values(this.players)) {
+      if (p.id !== me.id && p.downed && Math.max(Math.abs(p.x - me.x), Math.abs(p.y - me.y)) <= 1) {
+        p.downed = false;
+        p.hp = 1;
+        this.emit("revive", { id: p.id });
       }
     }
-    // Trap trigger.
-    if (this.dungeon.traps.has(i) && !this.triggered.has(i)) {
-      this.triggered.add(i);
-      this.emit("trap", { tile: i });
-      this.damage(1, "trap");
-    }
-    // Exit.
-    if (this.dungeon.tiles[i] === TILE.EXIT && this.exitUnlocked()) {
-      this.end("win");
-    }
   }
 
-  damage(n, reason) {
+  attack() {
     if (this.status !== "running") return;
-    this.hp -= n;
-    this.emit("damage", { hp: this.hp, reason });
-    if (this.hp <= 0) this.end("collapse");
+    const me = this.me();
+    const m = this.monster;
+    if (!me || me.downed || !m) return;
+    const now = Date.now();
+    if (now < me.atkCd) return;
+    const cls = this.cls();
+    const d = Math.max(Math.abs(me.x - m.x), Math.abs(me.y - m.y));
+    if (d > cls.range) return;
+    me.atkCd = now + cls.cd;
+    this.damageMonster(cls.dmg);
   }
 
-  // Authority-only: move the Stalker, handle catches, and sealed relics.
+  flare() {
+    if (this.status !== "running") return;
+    this.revealUntil = Date.now() + FLARE_MS;
+    this.emit("flare", { until: this.revealUntil });
+    if (this.monster) this.emit("monster", { x: this.monster.x, y: this.monster.y });
+  }
+
+  damageMonster(n) {
+    const m = this.monster;
+    if (!m) return;
+    m.hp -= n;
+    this.emit("monsterHit", { dmg: n, hp: m.hp, x: m.x, y: m.y });
+    if (m.hp <= 0) this.end("win");
+  }
+
+  // Non-authority / remote: apply an attack broadcast.
+  applyMonsterHit(n, x, y) {
+    const m = this.monster;
+    if (!m || this.status !== "running") return;
+    m.hp -= n;
+    if (m.hp <= 0) this.end("win");
+  }
+
+  hitHunter(id) {
+    const p = this.players[id];
+    if (!p || p.downed) return;
+    p.hp -= 1;
+    if (p.hp <= 0) {
+      p.hp = 0;
+      p.downed = true;
+    }
+    this.emit("hunterHit", { id, hp: p.hp, downed: p.downed });
+    if (Object.values(this.players).every((q) => q.downed)) this.end("lose");
+  }
+
+  // Authority-only.
   updateAuthority(now) {
     if (this.status !== "running") return;
-    // Sealed relics: need 2 players close.
-    for (const r of this.dungeon.relics) {
-      if (!r.sealed || this.collected.has(r.id)) continue;
-      let c = 0;
-      for (const p of Object.values(this.players))
-        if (!p.parked && Math.max(Math.abs(p.x - r.x), Math.abs(p.y - r.y)) <= SEAL_RADIUS) c++;
-      if (c >= 2) {
-        this.collected.add(r.id);
-        this.emit("relic", { id: r.id });
-      }
-    }
-    // Stalker movement.
-    if (this.stalker && now >= this._nextStalker) {
-      this._nextStalker = now + STALKER_MOVE_MS;
-      this.moveStalker();
+    if (this.monster && now >= this._nextMove) {
+      this._nextMove = now + MOVE_MS;
+      this.moveMonster();
     }
   }
 
-  moveStalker() {
-    const s = this.stalker;
-    const players = Object.values(this.players).filter((p) => !p.parked);
-    if (!players.length) return;
-    let target = players[0];
+  moveMonster() {
+    const m = this.monster;
+    const hunters = Object.values(this.players).filter((p) => !p.downed && !p.parked);
+    const any = hunters.length ? hunters : Object.values(this.players).filter((p) => !p.parked);
+    if (!any.length) return;
+    let target = any[0];
     let bd = Infinity;
-    for (const p of players) {
-      const d = Math.abs(p.x - s.x) + Math.abs(p.y - s.y);
+    for (const p of any) {
+      const d = Math.abs(p.x - m.x) + Math.abs(p.y - m.y);
       if (d < bd) {
         bd = d;
         target = p;
       }
     }
-    const dx = Math.sign(target.x - s.x);
-    const dy = Math.sign(target.y - s.y);
+    const dx = Math.sign(target.x - m.x);
+    const dy = Math.sign(target.y - m.y);
     const tries =
-      Math.abs(target.x - s.x) >= Math.abs(target.y - s.y)
+      Math.abs(target.x - m.x) >= Math.abs(target.y - m.y)
         ? [[dx, 0], [0, dy]]
         : [[0, dy], [dx, 0]];
     for (const [mx, my] of tries) {
-      if ((mx || my) && this.canWalk(s.x + mx, s.y + my)) {
-        s.x += mx;
-        s.y += my;
+      if ((mx || my) && this.canWalk(m.x + mx, m.y + my)) {
+        m.x += mx;
+        m.y += my;
         break;
       }
     }
-    this.emit("stalker", { x: s.x, y: s.y });
-    // Catch?
-    for (const p of players) {
-      if (p.x === s.x && p.y === s.y) {
-        this.catchPlayer(p.id);
+    this.emit("monster", { x: m.x, y: m.y });
+    // Attack adjacent hunter.
+    for (const p of any) {
+      if (Math.max(Math.abs(p.x - m.x), Math.abs(p.y - m.y)) <= 1) {
+        this.hitHunter(p.id);
         break;
       }
-    }
-  }
-
-  catchPlayer(id) {
-    const p = this.players[id];
-    this.damage(1, "stalker");
-    this.emit("catch", { id });
-    if (p) {
-      p.x = this.dungeon.spawn.x;
-      p.y = this.dungeon.spawn.y;
-      this.emit("pos", { id, x: p.x, y: p.y });
-    }
-    // Retreat the Stalker to the exit area.
-    if (this.stalker) {
-      this.stalker.x = this.dungeon.exit.x;
-      this.stalker.y = this.dungeon.exit.y;
-      this.emit("stalker", { x: this.stalker.x, y: this.stalker.y });
-    }
-  }
-
-  // Non-authority: apply a catch broadcast.
-  applyCatch(id) {
-    this.damage(1, "stalker");
-    const p = this.players[id];
-    if (p) {
-      p.x = this.dungeon.spawn.x;
-      p.y = this.dungeon.spawn.y;
     }
   }
 
@@ -302,9 +291,8 @@ export class Game {
   stats() {
     return {
       mapped: Math.round((this.revealedUnion.size / (this.dungeon.w * this.dungeon.h)) * 100),
-      relics: this.collected.size,
-      relicTotal: this.relicTotal,
-      hp: this.hp,
+      monsterHp: Math.max(0, this.monster ? this.monster.hp : 0),
+      monsterMax: this.monster ? this.monster.maxHp : 1,
       ms: Date.now() - this.startedAt,
     };
   }
@@ -314,7 +302,6 @@ export class Game {
     this.pings = this.pings.filter((p) => Date.now() - p.t < 4000);
     if (Date.now() >= this.endsAt) this.end("timeout");
   }
-
   remainingMs() {
     return Math.max(0, this.endsAt - Date.now());
   }
