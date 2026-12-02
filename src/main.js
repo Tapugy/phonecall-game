@@ -2,6 +2,7 @@ import { Net } from "./net.js";
 import { Renderer } from "./render.js";
 import { Input } from "./input.js";
 import { Game } from "./game.js";
+import { Tutorial, createTutorialDungeon } from "./tutorial.js";
 import { show, setMsg, renderRoster, setHud, setObjective, showSummary } from "./ui.js";
 
 const net = new Net();
@@ -9,6 +10,8 @@ let game = null;
 let renderer = null;
 let raf = null;
 let finished = false;
+let tutorial = null;
+const TUTORIAL_KEY = "bc_tutorial_done";
 
 const board = document.getElementById("board");
 const minimap = document.getElementById("minimap");
@@ -21,6 +24,10 @@ document.getElementById("btn-practice").addEventListener("click", () => {
   setMsg("#home-msg", "");
   startRun("practice:" + Date.now(), 3);
 });
+
+document.getElementById("btn-howto").addEventListener("click", startTutorial);
+
+document.getElementById("btn-skip-tutorial").addEventListener("click", () => completeTutorial(true));
 
 document.getElementById("btn-create").addEventListener("click", async () => {
   const nick = document.getElementById("nickname").value.trim() || "Host";
@@ -84,10 +91,43 @@ net.on("end", ({ reason, stats }) => {
   if (reason && stats) finishRun(reason, stats);
 });
 
+// ---------- Tutorial ----------
+function startTutorial() {
+  if (raf) cancelAnimationFrame(raf);
+  finished = false;
+  tutorial = new Tutorial();
+  game = new Game({ seed: "tutorial", relicCount: 1, localId: net.id, emit: () => {} });
+  game.dungeon = createTutorialDungeon();
+  game.relicTotal = game.dungeon.relics.length;
+  game.endsAt = Date.now() + 10 * 60 * 1000;
+  game.isTutorial = true;
+  game.addPlayer({ id: net.id, nickname: "You", isHost: true });
+  document.getElementById("btn-skip-tutorial").style.display = "block";
+  show("game");
+  setMsg("#game-msg", "");
+  loop();
+}
+
+function completeTutorial(skipped) {
+  try {
+    localStorage.setItem(TUTORIAL_KEY, "1");
+  } catch {}
+  if (raf) cancelAnimationFrame(raf);
+  raf = null;
+  game = null;
+  tutorial = null;
+  setObjective("");
+  document.getElementById("btn-skip-tutorial").style.display = "none";
+  show("home");
+  setMsg("#home-msg", skipped ? "Tutorial skipped. Pick Practice or Create a room." : "You're ready! Pick Practice or Create a room.");
+}
+
 // ---------- Game lifecycle ----------
 function startRun(seed, relicCount) {
   if (raf) cancelAnimationFrame(raf);
   finished = false;
+  tutorial = null;
+  document.getElementById("btn-skip-tutorial").style.display = "none";
   game = new Game({ seed, relicCount, localId: net.id, emit: (t, p) => net.send(t, p) });
   for (const p of net.roster) game.addPlayer(p);
   if (!game.players[net.id]) game.addPlayer({ id: net.id, nickname: "You", isHost: net.isHost });
@@ -109,6 +149,30 @@ function finishRun(reason, stats) {
 function loop() {
   if (!game) return;
   game.tick();
+  if (game.isTutorial) {
+    const done = tutorial.update(game);
+    setObjective(tutorial.caption());
+    renderer.draw({
+      dungeon: game.dungeon,
+      me: game.me(),
+      revealedLocal: game.revealedLocal,
+      revealedUnion: game.revealedUnion,
+      players: game.players,
+      pings: game.pings,
+    });
+    setHud({
+      relics: game.collected.size,
+      relicTotal: game.relicTotal,
+      collapse: game.collapse,
+      remainingMs: game.remainingMs(),
+    });
+    if (done || game.status === "ended") {
+      completeTutorial(false);
+      return;
+    }
+    raf = requestAnimationFrame(loop);
+    return;
+  }
   if (game.status === "ended" && !finished) {
     finished = true;
     finishRun(game.endReason || "resolve", game.stats());
@@ -172,3 +236,12 @@ function leaveAll() {
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
 }
+
+// First launch: auto-run the interactive tutorial once.
+window.addEventListener("load", () => {
+  let done = false;
+  try {
+    done = localStorage.getItem(TUTORIAL_KEY);
+  } catch {}
+  if (!done) startTutorial();
+});

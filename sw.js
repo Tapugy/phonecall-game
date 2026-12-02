@@ -13,7 +13,8 @@ const ASSETS = [
   "./src/dungeon.js",
   "./src/render.js",
   "./src/input.js",
-  "./src/game.js"
+  "./src/game.js",
+  "./src/tutorial.js"
 ];
 
 self.addEventListener("install", (e) => {

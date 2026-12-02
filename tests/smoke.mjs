@@ -1,5 +1,6 @@
 // Regression / smoke tests. Zero-dependency, run with: npm test
 import { generateDungeon, computeReveal, TILE, idx } from "../src/dungeon.js";
+import { createTutorialDungeon } from "../src/tutorial.js";
 
 let passed = 0;
 let failed = 0;
@@ -86,6 +87,20 @@ for (const seed of SEEDS) {
 const a = generateDungeon("MAP-AAAA", 4);
 const b = generateDungeon("MAP-BBBB", 4);
 ok("different seeds differ", Buffer.compare(Buffer.from(a.tiles), Buffer.from(b.tiles)) !== 0);
+
+// Tutorial dungeon sanity
+{
+  const t = createTutorialDungeon();
+  ok("tutorial spawn is floor", t.tiles[idx(t.spawn.x, t.spawn.y, t.w)] === TILE.FLOOR);
+  ok("tutorial exit is EXIT", t.tiles[idx(t.exit.x, t.exit.y, t.w)] === TILE.EXIT);
+  ok("tutorial has 1 relic", t.relics.length === 1);
+  const seen = reachable(t);
+  ok("tutorial exit reachable", seen[idx(t.exit.x, t.exit.y, t.w)] === 1);
+  ok(
+    "tutorial relic reachable",
+    seen[idx(t.relics[0].x, t.relics[0].y, t.w)] === 1
+  );
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) {
